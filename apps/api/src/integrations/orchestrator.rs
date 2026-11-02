@@ -208,7 +208,10 @@ async fn resolve_phase_window(pool: &SqlitePool, user_id: i64) -> Result<PhaseWi
 }
 
 /// Derives a deduped, comma-separated team string from collaborator emails using the team map.
-fn derive_teams(collaborators: Option<&str>, team_map: &std::collections::HashMap<String, String>) -> Option<String> {
+fn derive_teams(
+    collaborators: Option<&str>,
+    team_map: &std::collections::HashMap<String, String>,
+) -> Option<String> {
     let collabs = collaborators?;
     if collabs.is_empty() || team_map.is_empty() {
         return None;
@@ -253,7 +256,10 @@ fn sync_would_change(
         || fills(ex.teams.as_deref(), derived_teams)
         || replaces(entry.source_url.as_deref(), ex.source_url.as_deref())
         || replaces(entry.repository.as_deref(), ex.repository.as_deref())
-        || replaces(entry.recurring_group.as_deref(), ex.recurring_group.as_deref())
+        || replaces(
+            entry.recurring_group.as_deref(),
+            ex.recurring_group.as_deref(),
+        )
         || replaces(entry.collaborators.as_deref(), ex.collaborators.as_deref())
 }
 
@@ -295,8 +301,12 @@ async fn persist_synced_entries(
             .await?
         };
 
+        // A soft-deleted row is out of the logbook, by the user's choice. Calendar rows still
+        // feed the week calendar, so they keep being refreshed (the upsert keeps `deleted_at`);
+        // other sources leave them untouched.
         if let Some(ref ex) = existing
             && ex.deleted_at.is_some()
+            && entry.source != "google_calendar"
         {
             stats.skipped += 1;
             continue;
@@ -370,6 +380,44 @@ async fn persist_synced_entries(
     Ok(stats)
 }
 
+/// Deletes rows of this service's sources in `window` that the sync did not return, for
+/// services that report a [`SyncService::prune_window`].
+async fn delete_unreturned_entries(
+    conn: &mut SqliteConnection,
+    user_id: i64,
+    service_name: &str,
+    entries: &[SyncedEntry],
+    (from, to): (NaiveDate, NaiveDate),
+) -> Result<u64, AppError> {
+    let (from, to) = (from.to_string(), to.to_string());
+    let mut deleted = 0;
+    for source in super::catalog::service_to_sources(service_name) {
+        let returned: Vec<&str> = entries
+            .iter()
+            .filter(|e| e.source == source)
+            .map(|e| e.source_id.as_str())
+            .collect();
+        deleted += BragEntry::delete_unreturned_in_range(
+            &mut *conn, user_id, source, &from, &to, &returned,
+        )
+        .await?;
+    }
+    Ok(deleted)
+}
+
+/// Soft-deletes the calendar series the user excluded. The sync stores them so the week
+/// calendar shows them; the soft delete keeps them out of the logbook, reports and AI drafts.
+async fn hide_excluded_calendar_series(
+    conn: &mut SqliteConnection,
+    user_id: i64,
+    service_config: &serde_json::Value,
+) -> Result<(), AppError> {
+    for event_id in IntegrationConfig::excluded_calendar_event_ids(service_config) {
+        BragEntry::soft_delete_by_event_id(&mut *conn, user_id, &event_id).await?;
+    }
+    Ok(())
+}
+
 /// Removes pending requests (review requests) of this service's sources that the sync no
 /// longer returns. Only runs after a successful fetch, so a failed sync never clears them.
 async fn delete_stale_pending_requests(
@@ -433,6 +481,8 @@ async fn run_sync_core(
     // Fetch and save fail the same way: a database error after the fetch must still log
     // "Sync failed" and mark the integration, like an API error does. Dropping `tx` on an
     // error rolls the whole sync back.
+    // Taken before the fetch, so the window never reaches past what the fetch covered.
+    let prune_window = sync_service.prune_window(start_date, end_date);
     let outcome = async {
         let entries = sync_service
             .sync(http_client, token, service_config, start_date, end_date)
@@ -453,8 +503,15 @@ async fn run_sync_core(
             user_crypto,
         )
         .await?;
-        let deleted =
+        let mut deleted =
             delete_stale_pending_requests(&mut tx, user_id, service_name, &entries).await?;
+        if let Some(window) = prune_window {
+            deleted +=
+                delete_unreturned_entries(&mut tx, user_id, service_name, &entries, window).await?;
+        }
+        if service_name == "google_calendar" {
+            hide_excluded_calendar_series(&mut tx, user_id, service_config).await?;
+        }
         tx.commit().await?;
         Ok::<_, AppError>((entries, stats, deleted))
     }
@@ -481,8 +538,9 @@ async fn run_sync_core(
                 "success",
                 stats.created,
                 stats.updated,
-                i64::try_from(deleted)
-                    .map_err(|_| AppError::Internal("Deleted entries count overflow".to_string()))?,
+                i64::try_from(deleted).map_err(|_| {
+                    AppError::Internal("Deleted entries count overflow".to_string())
+                })?,
                 i64::try_from(entries.len())
                     .map_err(|_| AppError::Internal("Synced entries count overflow".to_string()))?,
                 stats.skipped,

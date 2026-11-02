@@ -1,19 +1,19 @@
 pub mod atlassian;
 pub mod background;
 pub mod bugzilla;
+pub mod catalog;
 pub mod confluence;
 pub mod factory;
 pub mod github;
 pub mod google_calendar;
 pub mod google_drive;
-pub mod catalog;
+pub mod hard_sync;
 pub mod jira;
 pub mod model;
 pub mod orchestrator;
 pub mod phabricator;
 pub mod repo;
 pub mod services_config;
-pub mod hard_sync;
 pub mod sync_status;
 pub mod validation;
 
@@ -21,8 +21,8 @@ use async_trait::async_trait;
 use chrono::NaiveDate;
 use serde::Serialize;
 
-use crate::kernel::error::AppError;
 use crate::integrations::model::SyncLog;
+use crate::kernel::error::AppError;
 
 /// Re-export from kernel for callers that historically used `sync::http_client()`.
 pub use crate::kernel::http::http_client;
@@ -78,6 +78,18 @@ pub trait SyncService: Send + Sync {
         start_date: NaiveDate,
         end_date: NaiveDate,
     ) -> Result<Vec<SyncedEntry>, AppError>;
+
+    /// Date range in which `sync` returns every item that still exists, for a sync over
+    /// `[start_date, end_date]`. When set, the orchestrator deletes stored rows in that range
+    /// the sync did not return (cancelled or declined meetings). `None` (the default) keeps
+    /// them, for sources whose results depend on filters or activity, not only existence.
+    fn prune_window(
+        &self,
+        _start_date: NaiveDate,
+        _end_date: NaiveDate,
+    ) -> Option<(NaiveDate, NaiveDate)> {
+        None
+    }
 
     /// Verifies the token/config are valid and returns the authenticated identity.
     async fn test_connection(

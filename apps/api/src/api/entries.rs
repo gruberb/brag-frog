@@ -211,7 +211,10 @@ pub async fn filtered_entries(
     filter: &LogbookFilter,
 ) -> Result<Vec<BragEntry>, ApiError> {
     let today = Local::now().format("%Y-%m-%d").to_string();
-    let start = filter.from.clone().unwrap_or_else(|| phase.start_date.clone());
+    let start = filter
+        .from
+        .clone()
+        .unwrap_or_else(|| phase.start_date.clone());
     let end = filter.to.clone().unwrap_or_else(|| phase.end_date.clone());
 
     let mut entries = BragEntry::list_for_phase_filtered(
@@ -251,7 +254,9 @@ fn decode_cursor(c: &str) -> Result<(String, i64), ApiError> {
     let (date, id) = c
         .split_once('|')
         .ok_or_else(|| ApiError::invalid("Invalid cursor"))?;
-    let id = id.parse().map_err(|_| ApiError::invalid("Invalid cursor"))?;
+    let id = id
+        .parse()
+        .map_err(|_| ApiError::invalid("Invalid cursor"))?;
     Ok((date.to_string(), id))
 }
 
@@ -715,8 +720,8 @@ pub async fn classify(
     Ok(Json(result.entry.into()))
 }
 
-/// `POST /api/v1/entries/{id}/exclude`: stops syncing this Drive file or Calendar event
-/// series and hides its entries.
+/// `POST /api/v1/entries/{id}/exclude`: stops syncing this Drive file, or hides this Calendar
+/// event series from the logbook (its meetings stay in the week calendar).
 pub async fn exclude(
     ApiAuth(auth): ApiAuth,
     State(state): State<AppState>,
@@ -730,10 +735,13 @@ pub async fn exclude(
             crate::worklog::service::exclude_drive_file(&state.db, auth.user_id, &entry).await?
         }
         "google_calendar" => {
-            crate::worklog::service::exclude_calendar_event(&state.db, auth.user_id, &entry)
-                .await?
+            crate::worklog::service::exclude_calendar_event(&state.db, auth.user_id, &entry).await?
         }
-        _ => return Err(ApiError::invalid("Only Drive and Calendar entries can be excluded")),
+        _ => {
+            return Err(ApiError::invalid(
+                "Only Drive and Calendar entries can be excluded",
+            ));
+        }
     }
     invalidate_for_week(&state, entry.week_id).await;
     Ok(StatusCode::NO_CONTENT)

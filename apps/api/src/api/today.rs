@@ -13,8 +13,8 @@ use ts_rs::TS;
 use super::auth::ApiAuth;
 use super::dto::CycleDto;
 use super::entries::EntryDto;
-use super::scope::resolve_cycle;
 use super::error::{ApiError, ApiResult};
+use super::scope::resolve_cycle;
 use crate::AppState;
 use crate::ai::get_ai_client;
 use crate::ai::prompts::build_meeting_prep_prompt;
@@ -117,16 +117,15 @@ pub async fn today(
     .await?;
     PeopleAlias::apply_to_entries(&mut meetings, &alias_map, &team_map);
 
-    let prep: HashMap<i64, bool> = MeetingPrepNote::list_for_week(
-        &state.db,
-        week.id,
-        auth.user_id,
-        &auth.crypto,
-    )
-    .await?
-    .into_iter()
-    .filter_map(|n| n.entry_id.map(|id| (id, n.notes.is_some() || n.meeting_goal.is_some())))
-    .collect();
+    let prep: HashMap<i64, bool> =
+        MeetingPrepNote::list_for_week(&state.db, week.id, auth.user_id, &auth.crypto)
+            .await?
+            .into_iter()
+            .filter_map(|n| {
+                n.entry_id
+                    .map(|id| (id, n.notes.is_some() || n.meeting_goal.is_some()))
+            })
+            .collect();
 
     let meeting_refs: Vec<&BragEntry> = meetings.iter().collect();
     let focus = compute_focus_days(
@@ -145,7 +144,9 @@ pub async fn today(
             let date = d.format("%Y-%m-%d").to_string();
             let day_meetings = meetings
                 .iter()
-                .filter(|m| m.occurred_at == date && m.deleted_at.is_none())
+                // Soft-deleted meetings are only out of the logbook. The week calendar mirrors
+                // Google Calendar, so it shows them too.
+                .filter(|m| m.occurred_at == date)
                 .cloned()
                 .map(|m| {
                     let has_prep = prep.get(&m.id).copied().unwrap_or(false);
@@ -348,7 +349,11 @@ pub async fn put_prep(
     }
     if input.clear_priority || input.priority_id.is_some() {
         sqlx::query("UPDATE brag_entries SET priority_id = ? WHERE id = ?")
-            .bind(if input.clear_priority { None } else { input.priority_id })
+            .bind(if input.clear_priority {
+                None
+            } else {
+                input.priority_id
+            })
             .bind(entry_id)
             .execute(&state.db)
             .await?;
@@ -395,10 +400,11 @@ pub async fn draft_prep(
         None => (Vec::new(), recent.collect()),
     };
 
-    let existing = MeetingPrepNote::list_for_week(&state.db, entry.week_id, auth.user_id, &auth.crypto)
-        .await?
-        .into_iter()
-        .find(|n| n.entry_id == Some(entry_id));
+    let existing =
+        MeetingPrepNote::list_for_week(&state.db, entry.week_id, auth.user_id, &auth.crypto)
+            .await?
+            .into_iter()
+            .find(|n| n.entry_id == Some(entry_id));
     let prior_preps = match entry.recurring_group.as_deref() {
         Some(rg) => AiDocument::list_for_recurring_group(&state.db, auth.user_id, rg, &auth.crypto)
             .await

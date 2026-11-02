@@ -136,7 +136,9 @@ impl BragEntry {
             sql.push_str(" AND e.priority_id = ?");
         }
         if department_goal_id.is_some() {
-            sql.push_str(" AND e.priority_id IN (SELECT id FROM priorities WHERE department_goal_id = ?)");
+            sql.push_str(
+                " AND e.priority_id IN (SELECT id FROM priorities WHERE department_goal_id = ?)",
+            );
         }
         if !entry_types.is_empty() {
             let placeholders: Vec<&str> = entry_types.iter().map(|_| "?").collect();
@@ -275,6 +277,8 @@ impl BragEntry {
     }
 
     /// Upserts an entry from an external sync source. Deduplicates on `(source, source_id)`.
+    /// Keeps `deleted_at`: a row hidden from the logbook stays hidden when the sync refreshes
+    /// it. Restoring is an explicit action (`clear_soft_deletes_*`).
     /// When `teams` is provided (e.g. derived from people alias team map), it is persisted
     /// on INSERT and merged on UPDATE using COALESCE to avoid overwriting user-set teams.
     #[allow(clippy::too_many_arguments)]
@@ -324,8 +328,7 @@ impl BragEntry {
                 week_id = excluded.week_id,
                 start_time = excluded.start_time,
                 end_time = excluded.end_time,
-                updated_at = datetime('now'),
-                deleted_at = NULL
+                updated_at = datetime('now')
             RETURNING *
             "#,
         )
@@ -534,12 +537,17 @@ impl BragEntry {
         Ok(result.rows_affected())
     }
 
-    /// Soft-deletes all entries whose source_id starts with `calendar:{event_id}`.
-    pub async fn soft_delete_by_event_id(
-        pool: &SqlitePool,
+    /// Soft-deletes all entries whose source_id starts with `calendar:{event_id}`. The prefix
+    /// match also covers series Google split with "this and following events", whose ids are
+    /// `{event_id}_R{timestamp}`.
+    pub async fn soft_delete_by_event_id<'e, E>(
+        db: E,
         user_id: i64,
         event_id: &str,
-    ) -> Result<u64, AppError> {
+    ) -> Result<u64, AppError>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+    {
         let pattern = format!("calendar:{}%", event_id);
         let result = sqlx::query(
             r#"
@@ -552,7 +560,7 @@ impl BragEntry {
         )
         .bind(&pattern)
         .bind(user_id)
-        .execute(pool)
+        .execute(db)
         .await?;
         Ok(result.rows_affected())
     }
@@ -688,6 +696,51 @@ impl BragEntry {
         query = query.bind(user_id);
 
         let result = query.execute(pool).await?;
+        Ok(result.rows_affected())
+    }
+
+    /// Hard-deletes the user's `source` entries in the active cycle dated within `[from, to]`
+    /// whose `source_id` is not in `returned`: items the source no longer reports (a cancelled
+    /// or declined meeting). Hard, not soft: a soft-deleted row would stay hidden if the item
+    /// comes back (the meeting is accepted again). Rows the user attached work to (a priority,
+    /// prep notes, an AI document) are kept; the last two also have foreign keys without
+    /// `ON DELETE CASCADE` and would abort the delete.
+    pub async fn delete_unreturned_in_range<'e, E>(
+        db: E,
+        user_id: i64,
+        source: &str,
+        from: &str,
+        to: &str,
+        returned: &[&str],
+    ) -> Result<u64, AppError>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+    {
+        let returned = serde_json::to_string(returned)
+            .map_err(|e| AppError::Internal(format!("encode ids: {e}")))?;
+        let result = sqlx::query(
+            r#"
+            DELETE FROM brag_entries
+            WHERE source = ?
+              AND occurred_at >= ? AND occurred_at <= ?
+              AND source_id NOT IN (SELECT value FROM json_each(?))
+              AND priority_id IS NULL
+              AND NOT EXISTS (SELECT 1 FROM meeting_prep_notes n WHERE n.entry_id = brag_entries.id)
+              AND NOT EXISTS (SELECT 1 FROM ai_documents d WHERE d.meeting_entry_id = brag_entries.id)
+              AND week_id IN (
+                  SELECT w.id FROM weeks w
+                  JOIN brag_phases p ON w.phase_id = p.id
+                  WHERE p.user_id = ? AND p.is_active = 1
+              )
+            "#,
+        )
+        .bind(source)
+        .bind(from)
+        .bind(to)
+        .bind(returned)
+        .bind(user_id)
+        .execute(db)
+        .await?;
         Ok(result.rows_affected())
     }
 

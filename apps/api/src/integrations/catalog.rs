@@ -174,7 +174,7 @@ pub fn service_note(service: &str) -> &str {
             "Syncs Google Docs, Sheets, and Slides you created, edited, or commented on"
         }
         "google_calendar" => {
-            "Syncs accepted calendar events with 2+ attendees (excludes all-day events)"
+            "Syncs calendar events with other people that you have not declined (excludes all-day events)"
         }
         _ => "",
     }

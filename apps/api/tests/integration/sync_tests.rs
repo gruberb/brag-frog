@@ -3,11 +3,11 @@ use super::common;
 use async_trait::async_trait;
 use chrono::NaiveDate;
 
-use brag_frog::worklog::model::BragEntry;
-use brag_frog::kernel::crypto::Crypto;
-use brag_frog::kernel::error::AppError;
 use brag_frog::integrations::model::{IntegrationConfig, SyncLog};
 use brag_frog::integrations::{ConnectionStatus, SyncService, SyncedEntry};
+use brag_frog::kernel::crypto::Crypto;
+use brag_frog::kernel::error::AppError;
+use brag_frog::worklog::model::BragEntry;
 
 /// Mock sync service that returns a configurable list of entries.
 struct MockSyncService {
@@ -192,9 +192,16 @@ async fn test_sync_creates_correct_week() {
         "2025-03-12",
     )]);
 
-    brag_frog::integrations::run_sync_with_service(&pool, &crypto, &http_client, user_id, "github", mock)
-        .await
-        .unwrap();
+    brag_frog::integrations::run_sync_with_service(
+        &pool,
+        &crypto,
+        &http_client,
+        user_id,
+        "github",
+        mock,
+    )
+    .await
+    .unwrap();
 
     // Check that a week was created for ISO week 11
     let weeks = brag_frog::cycle::model::Week::list_for_phase(&pool, phase_id)
@@ -219,9 +226,16 @@ async fn test_sync_upserts_on_duplicate_source_id() {
         "pr_authored",
         "2025-03-10",
     )]);
-    brag_frog::integrations::run_sync_with_service(&pool, &crypto, &http_client, user_id, "github", mock1)
-        .await
-        .unwrap();
+    brag_frog::integrations::run_sync_with_service(
+        &pool,
+        &crypto,
+        &http_client,
+        user_id,
+        "github",
+        mock1,
+    )
+    .await
+    .unwrap();
 
     // Second sync with updated title
     let mock2 = MockSyncService::new(vec![make_entry(
@@ -266,21 +280,22 @@ async fn test_sync_preserves_user_priority() {
         "pr_authored",
         "2025-03-10",
     )]);
-    brag_frog::integrations::run_sync_with_service(&pool, &crypto, &http_client, user_id, "github", mock1)
-        .await
-        .unwrap();
+    brag_frog::integrations::run_sync_with_service(
+        &pool,
+        &crypto,
+        &http_client,
+        user_id,
+        "github",
+        mock1,
+    )
+    .await
+    .unwrap();
 
     // Manually assign a priority
     let user_crypto = crypto.for_user(user_id).unwrap();
-    let priority = common::create_test_priority(
-        &pool,
-        phase_id,
-        user_id,
-        "My Priority",
-        None,
-        &user_crypto,
-    )
-    .await;
+    let priority =
+        common::create_test_priority(&pool, phase_id, user_id, "My Priority", None, &user_crypto)
+            .await;
     let entry = BragEntry::find_by_source(&pool, "github", "gh-pri", user_id, &user_crypto)
         .await
         .unwrap()
@@ -299,9 +314,16 @@ async fn test_sync_preserves_user_priority() {
         "pr_authored",
         "2025-03-10",
     )]);
-    brag_frog::integrations::run_sync_with_service(&pool, &crypto, &http_client, user_id, "github", mock2)
-        .await
-        .unwrap();
+    brag_frog::integrations::run_sync_with_service(
+        &pool,
+        &crypto,
+        &http_client,
+        user_id,
+        "github",
+        mock2,
+    )
+    .await
+    .unwrap();
 
     // priority_id should be preserved
     let found = BragEntry::find_by_id(&pool, entry.id, user_id, &user_crypto)
@@ -459,9 +481,16 @@ async fn test_sync_log_recorded() {
         make_entry("gh-log-2", "Entry 2", "pr_authored", "2025-03-11"),
     ]);
 
-    brag_frog::integrations::run_sync_with_service(&pool, &crypto, &http_client, user_id, "github", mock)
-        .await
-        .unwrap();
+    brag_frog::integrations::run_sync_with_service(
+        &pool,
+        &crypto,
+        &http_client,
+        user_id,
+        "github",
+        mock,
+    )
+    .await
+    .unwrap();
 
     let logs = SyncLog::recent_for_user(&pool, user_id, 10).await.unwrap();
     assert!(!logs.is_empty());
@@ -620,17 +649,32 @@ async fn test_sync_replaces_pending_review_requests() {
     };
 
     run(vec![
-        make_entry("gh-1", "Reviewed later", "pr_review_requested", "2025-03-10"),
-        make_entry("gh-2", "Request withdrawn", "pr_review_requested", "2025-03-10"),
+        make_entry(
+            "gh-1",
+            "Reviewed later",
+            "pr_review_requested",
+            "2025-03-10",
+        ),
+        make_entry(
+            "gh-2",
+            "Request withdrawn",
+            "pr_review_requested",
+            "2025-03-10",
+        ),
         make_entry("gh-3", "My PR", "pr_authored", "2025-03-10"),
     ])
     .await
     .unwrap();
 
     // gh-1 got reviewed, gh-2 is no longer requested, gh-3 is simply outside this fetch.
-    let result = run(vec![make_entry("gh-1", "Reviewed later", "pr_reviewed", "2025-03-11")])
-        .await
-        .unwrap();
+    let result = run(vec![make_entry(
+        "gh-1",
+        "Reviewed later",
+        "pr_reviewed",
+        "2025-03-11",
+    )])
+    .await
+    .unwrap();
     assert_eq!(result.log.entries_deleted, 1);
 
     let user_crypto = crypto.for_user(user_id).unwrap();
@@ -643,7 +687,10 @@ async fn test_sync_replaces_pending_review_requests() {
     left.sort();
     assert_eq!(
         left,
-        [("gh-1".into(), "pr_reviewed".into()), ("gh-3".into(), "pr_authored".into())]
+        [
+            ("gh-1".into(), "pr_reviewed".into()),
+            ("gh-3".into(), "pr_authored".into())
+        ]
     );
 }
 
@@ -657,19 +704,33 @@ async fn test_failed_sync_keeps_pending_review_requests() {
         &http_client,
         user_id,
         "github",
-        MockSyncService::new(vec![make_entry("gh-1", "Please review", "pr_review_requested", "2025-03-10")]),
+        MockSyncService::new(vec![make_entry(
+            "gh-1",
+            "Please review",
+            "pr_review_requested",
+            "2025-03-10",
+        )]),
     )
     .await
     .unwrap();
 
-    let failing = Box::new(FailingSyncService { error_msg: "GitHub down".into() });
+    let failing = Box::new(FailingSyncService {
+        error_msg: "GitHub down".into(),
+    });
     let _ = brag_frog::integrations::run_sync_with_service(
-        &pool, &crypto, &http_client, user_id, "github", failing,
+        &pool,
+        &crypto,
+        &http_client,
+        user_id,
+        "github",
+        failing,
     )
     .await;
 
     let user_crypto = crypto.for_user(user_id).unwrap();
-    let entries = BragEntry::list_for_phase(&pool, phase_id, &user_crypto).await.unwrap();
+    let entries = BragEntry::list_for_phase(&pool, phase_id, &user_crypto)
+        .await
+        .unwrap();
     assert_eq!(entries.len(), 1);
 }
 
@@ -695,18 +756,30 @@ async fn test_refresh_only_updates_existing_rows_and_creates_nothing() {
         )
     };
 
-    run(vec![ticket("A-1", "In Progress", false)]).await.unwrap();
-    // A-1 moved to Done, which the settings exclude; A-2 was never imported.
-    let result = run(vec![ticket("A-1", "Done", true), ticket("A-2", "Done", true)])
+    run(vec![ticket("A-1", "In Progress", false)])
         .await
         .unwrap();
+    // A-1 moved to Done, which the settings exclude; A-2 was never imported.
+    let result = run(vec![
+        ticket("A-1", "Done", true),
+        ticket("A-2", "Done", true),
+    ])
+    .await
+    .unwrap();
     assert_eq!(result.synced_source_ids.get("github"), None);
 
     let user_crypto = crypto.for_user(user_id).unwrap();
-    let entries = BragEntry::list_for_phase(&pool, phase_id, &user_crypto).await.unwrap();
+    let entries = BragEntry::list_for_phase(&pool, phase_id, &user_crypto)
+        .await
+        .unwrap();
     let rows: Vec<_> = entries
         .iter()
-        .map(|e| (e.source_id.as_deref().unwrap(), e.status.as_deref().unwrap()))
+        .map(|e| {
+            (
+                e.source_id.as_deref().unwrap(),
+                e.status.as_deref().unwrap(),
+            )
+        })
         .collect();
     assert_eq!(rows, [("A-1", "Done")]);
 }
@@ -739,7 +812,10 @@ async fn test_resync_skips_unchanged_entries_and_writes_changed_ones() {
     ])
     .await
     .unwrap();
-    sqlx::query("UPDATE brag_entries SET updated_at = 'before'").execute(&pool).await.unwrap();
+    sqlx::query("UPDATE brag_entries SET updated_at = 'before'")
+        .execute(&pool)
+        .await
+        .unwrap();
 
     let result = run(vec![
         make_entry("gh-1", "Same", "pr_authored", "2025-03-10"),
@@ -750,7 +826,11 @@ async fn test_resync_skips_unchanged_entries_and_writes_changed_ones() {
 
     assert_eq!(result.log.entries_created, 0);
     assert_eq!(result.log.entries_updated, 1);
-    assert_eq!(stamp("gh-1").await.unwrap(), "before", "unchanged entry was rewritten");
+    assert_eq!(
+        stamp("gh-1").await.unwrap(),
+        "before",
+        "unchanged entry was rewritten"
+    );
     assert_ne!(stamp("gh-2").await.unwrap(), "before");
     let user_crypto = crypto.for_user(user_id).unwrap();
     let moved = BragEntry::find_by_source(&pool, "github", "gh-2", user_id, &user_crypto)
@@ -758,5 +838,185 @@ async fn test_resync_skips_unchanged_entries_and_writes_changed_ones() {
         .unwrap()
         .unwrap();
     assert_eq!(moved.occurred_at, "2025-03-17");
-    assert_eq!(BragEntry::list_for_phase(&pool, phase_id, &user_crypto).await.unwrap().len(), 2);
+    assert_eq!(
+        BragEntry::list_for_phase(&pool, phase_id, &user_crypto)
+            .await
+            .unwrap()
+            .len(),
+        2
+    );
+}
+
+// ── Calendar: pruning and logbook exclusion ──
+
+/// Calendar-like mock: reports a prune window, so unreturned rows inside it are deleted.
+struct PruningSyncService {
+    entries: Vec<SyncedEntry>,
+}
+
+#[async_trait]
+impl SyncService for PruningSyncService {
+    async fn sync(
+        &self,
+        _client: &reqwest::Client,
+        _token: &str,
+        _config: &serde_json::Value,
+        _start_date: NaiveDate,
+        _end_date: NaiveDate,
+    ) -> Result<Vec<SyncedEntry>, AppError> {
+        Ok(self.entries.clone())
+    }
+
+    fn prune_window(&self, start: NaiveDate, end: NaiveDate) -> Option<(NaiveDate, NaiveDate)> {
+        Some((start, end))
+    }
+
+    async fn test_connection(
+        &self,
+        _client: &reqwest::Client,
+        _token: &str,
+        _config: &serde_json::Value,
+    ) -> Result<ConnectionStatus, AppError> {
+        unreachable!()
+    }
+}
+
+fn meeting(source_id: &str, occurred_at: &str) -> SyncedEntry {
+    SyncedEntry {
+        source: "google_calendar",
+        entry_type: "meeting",
+        repository: None,
+        source_url: None,
+        ..make_entry(source_id, source_id, "meeting", occurred_at)
+    }
+}
+
+async fn setup_calendar(config_json: Option<&str>) -> (sqlx::SqlitePool, Crypto, i64, i64) {
+    let (pool, crypto, user_id, phase_id) = setup_sync_test().await;
+    let token = crypto.for_user(user_id).unwrap().encrypt("t").unwrap();
+    IntegrationConfig::upsert(
+        &pool,
+        user_id,
+        "google_calendar",
+        true,
+        Some(&token),
+        config_json,
+    )
+    .await
+    .unwrap();
+    (pool, crypto, user_id, phase_id)
+}
+
+async fn sync_calendar(
+    pool: &sqlx::SqlitePool,
+    crypto: &Crypto,
+    user_id: i64,
+    entries: Vec<SyncedEntry>,
+) {
+    brag_frog::integrations::run_sync_with_service(
+        pool,
+        crypto,
+        &reqwest::Client::new(),
+        user_id,
+        "google_calendar",
+        Box::new(PruningSyncService { entries }),
+    )
+    .await
+    .unwrap();
+}
+
+async fn calendar_ids(
+    pool: &sqlx::SqlitePool,
+    phase_id: i64,
+    crypto: &Crypto,
+    user_id: i64,
+) -> Vec<String> {
+    let user_crypto = crypto.for_user(user_id).unwrap();
+    BragEntry::list_calendar_meetings_in_range(
+        pool,
+        phase_id,
+        "2025-01-01",
+        "2025-06-30",
+        &user_crypto,
+    )
+    .await
+    .unwrap()
+    .into_iter()
+    .filter_map(|e| e.source_id)
+    .collect()
+}
+
+#[tokio::test]
+async fn test_calendar_sync_deletes_meetings_it_no_longer_returns() {
+    let (pool, crypto, user_id, phase_id) = setup_calendar(None).await;
+    sync_calendar(
+        &pool,
+        &crypto,
+        user_id,
+        vec![
+            meeting("calendar:kept", "2025-03-10"),
+            meeting("calendar:declined", "2025-03-11"),
+            meeting("calendar:prepped", "2025-03-12"),
+        ],
+    )
+    .await;
+
+    // A prep note on a meeting that later disappears must survive the prune.
+    sqlx::query(
+        "INSERT INTO meeting_prep_notes (user_id, week_id, entry_id)
+         SELECT ?, week_id, id FROM brag_entries WHERE source_id = 'calendar:prepped'",
+    )
+    .bind(user_id)
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    sync_calendar(
+        &pool,
+        &crypto,
+        user_id,
+        vec![meeting("calendar:kept", "2025-03-10")],
+    )
+    .await;
+
+    assert_eq!(
+        calendar_ids(&pool, phase_id, &crypto, user_id).await,
+        vec!["calendar:kept", "calendar:prepped"]
+    );
+}
+
+#[tokio::test]
+async fn test_excluded_calendar_series_stays_in_calendar_but_leaves_logbook() {
+    // The stored id is the original series; Google split it, so instances carry `_R...`.
+    let (pool, crypto, user_id, phase_id) = setup_calendar(Some(
+        r#"{"excluded_events":[{"event_id":"series","title":"1:1"}]}"#,
+    ))
+    .await;
+    let instance = "calendar:series_R20250301T100000_20250310T100000Z";
+
+    for _ in 0..2 {
+        sync_calendar(
+            &pool,
+            &crypto,
+            user_id,
+            vec![
+                meeting(instance, "2025-03-10"),
+                meeting("calendar:other", "2025-03-11"),
+            ],
+        )
+        .await;
+    }
+
+    assert_eq!(
+        calendar_ids(&pool, phase_id, &crypto, user_id).await,
+        vec![instance, "calendar:other"]
+    );
+    let user_crypto = crypto.for_user(user_id).unwrap();
+    let logbook: Vec<_> = BragEntry::list_for_phase(&pool, phase_id, &user_crypto)
+        .await
+        .unwrap()
+        .into_iter()
+        .filter_map(|e| e.source_id)
+        .collect();
+    assert_eq!(logbook, vec!["calendar:other"]);
 }

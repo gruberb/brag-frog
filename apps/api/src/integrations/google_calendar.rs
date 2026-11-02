@@ -34,6 +34,7 @@ struct CalendarEvent {
     /// hidden guest lists). The API only returns the user's own entry in this case.
     #[serde(default)]
     attendees_omitted: bool,
+    organizer: Option<Organizer>,
     html_link: Option<String>,
     location: Option<String>,
     recurring_event_id: Option<String>,
@@ -73,19 +74,38 @@ struct Attendee {
     email: Option<String>,
 }
 
+#[derive(Debug, Deserialize)]
+struct Organizer {
+    #[serde(rename = "self", default)]
+    is_self: bool,
+}
+
 /// Response from `GET calendars/primary` (used for test_connection).
 #[derive(Debug, Deserialize)]
 struct CalendarMetadata {
     summary: Option<String>,
 }
 
+/// Upper bound on result pages per sync (250 events each). Hitting it means the API keeps
+/// paging far beyond any real calendar, so the sync fails rather than storing a truncated
+/// window: the caller prunes rows the sync did not return, and a cut-off list would delete
+/// every meeting after the cut.
+const MAX_PAGES: usize = 100;
 
+/// Last date the sync fetches: the end of the current ISO week, capped by `end_date`. This
+/// week's future meetings feed the Today view and meeting prep; later weeks are not needed.
+fn window_end(end_date: NaiveDate, today: NaiveDate) -> NaiveDate {
+    let days_to_sunday = 6 - today.weekday().num_days_from_monday();
+    end_date.min(today + chrono::Duration::days(i64::from(days_to_sunday)))
+}
 
-/// Extract the base recurring event ID from a Google Calendar event.
-/// For recurring instances, `recurring_event_id` is the base ID.
-/// For non-recurring events, the `id` itself is the base.
-fn base_event_id(event: &CalendarEvent) -> Option<&str> {
-    event.recurring_event_id.as_deref().or(event.id.as_deref())
+/// True for a meeting with other people. A single visible attendee usually means a personal
+/// block (focus time, reminders), but Google also returns only the caller's own attendee entry
+/// when the organizer hides the guest list. Those events are organized by someone else.
+fn is_meeting(event: &CalendarEvent) -> bool {
+    event.attendees_omitted
+        || event.attendees.len() >= 2
+        || event.organizer.as_ref().is_some_and(|o| !o.is_self)
 }
 
 /// Extract a date string (YYYY-MM-DD) from an RFC 3339 timestamp.
@@ -116,22 +136,11 @@ impl SyncService for GoogleCalendarSync {
         &self,
         _client: &reqwest::Client,
         token: &str,
-        config: &serde_json::Value,
+        _config: &serde_json::Value,
         start_date: NaiveDate,
         end_date: NaiveDate,
     ) -> Result<Vec<SyncedEntry>, AppError> {
-        // Build exclusion set from config
-        let excluded_event_ids: std::collections::HashSet<String> =
-            crate::integrations::model::IntegrationConfig::excluded_calendar_event_ids(config)
-                .into_iter()
-                .collect();
-
-        // Cap end_date to end of current ISO week — we need this week's future
-        // meetings for dashboard/meeting-prep, but don't want to sync months ahead
-        let today = chrono::Utc::now().date_naive();
-        let days_to_sunday = 7 - today.weekday().num_days_from_monday(); // Mon=0..Sun=6 → 7..1
-        let end_of_week = today + chrono::Duration::days(days_to_sunday as i64);
-        let effective_end = end_date.min(end_of_week);
+        let effective_end = window_end(end_date, chrono::Utc::now().date_naive());
 
         // token is the refresh token -- exchange for access token
         let access_token = crate::identity::auth::refresh_access_token(
@@ -144,8 +153,7 @@ impl SyncService for GoogleCalendarSync {
         let http = super::http_client()?;
         let mut entries: Vec<SyncedEntry> = Vec::new();
         let mut page_token: Option<String> = None;
-        let mut total_fetched = 0usize;
-        let max_events = 2500;
+        let mut pages = 0usize;
 
         let time_min = format!("{}T00:00:00Z", start_date);
         let time_max = format!("{}T23:59:59Z", effective_end);
@@ -194,30 +202,22 @@ impl SyncService for GoogleCalendarSync {
                     None => continue,
                 };
 
-                // Skip events with fewer than 2 attendees, unless the full list
-                // was omitted by the API (large events with hidden guest lists).
-                if !event.attendees_omitted && event.attendees.len() < 2 {
+                if !is_meeting(event) {
                     continue;
                 }
 
                 // Events returned by calendars/primary are already on the user's
                 // calendar. Only skip events the user explicitly declined.
-                let user_declined = event.attendees.iter().any(|a| {
-                    a.is_self && a.response_status.as_deref() == Some("declined")
-                });
+                let user_declined = event
+                    .attendees
+                    .iter()
+                    .any(|a| a.is_self && a.response_status.as_deref() == Some("declined"));
                 if user_declined {
                     continue;
                 }
 
-                // Skip excluded event series
-                let base_id = match base_event_id(event) {
-                    Some(id) => id,
-                    None => continue,
-                };
-                if excluded_event_ids.contains(base_id) {
-                    continue;
-                }
-
+                // Excluded series are still synced: exclusion hides them from the logbook
+                // (the orchestrator soft-deletes them), not from the week calendar.
                 let event_id = match &event.id {
                     Some(id) => id,
                     None => continue,
@@ -270,11 +270,7 @@ impl SyncService for GoogleCalendarSync {
                         .iter()
                         .filter(|a| !a.is_self)
                         .filter(|a| a.response_status.as_deref() != Some("declined"))
-                        .filter_map(|a| {
-                            a.email
-                                .as_deref()
-                                .or(a.display_name.as_deref())
-                        })
+                        .filter_map(|a| a.email.as_deref().or(a.display_name.as_deref()))
                         .collect();
                     if names.is_empty() {
                         None
@@ -302,15 +298,31 @@ impl SyncService for GoogleCalendarSync {
                 });
             }
 
-            total_fetched += result.items.len();
             page_token = result.next_page_token;
-
-            if page_token.is_none() || total_fetched >= max_events {
+            pages += 1;
+            if page_token.is_none() {
                 break;
+            }
+            if pages >= MAX_PAGES {
+                return Err(AppError::Internal(format!(
+                    "Calendar API: more than {} result pages, sync aborted",
+                    MAX_PAGES
+                )));
             }
         }
 
         Ok(entries)
+    }
+
+    fn prune_window(
+        &self,
+        start_date: NaiveDate,
+        end_date: NaiveDate,
+    ) -> Option<(NaiveDate, NaiveDate)> {
+        Some((
+            start_date,
+            window_end(end_date, chrono::Utc::now().date_naive()),
+        ))
     }
 
     async fn test_connection(
@@ -366,5 +378,48 @@ impl SyncService for GoogleCalendarSync {
             ),
             error: None,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn event(attendees: usize, organizer_is_self: Option<bool>) -> CalendarEvent {
+        serde_json::from_value(serde_json::json!({
+            "attendees": (0..attendees)
+                .map(|i| serde_json::json!({ "self": i == 0 }))
+                .collect::<Vec<_>>(),
+            "organizer": organizer_is_self.map(|s| serde_json::json!({ "self": s })),
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn hidden_guest_list_from_another_organizer_is_a_meeting() {
+        assert!(is_meeting(&event(1, Some(false))));
+    }
+
+    #[test]
+    fn own_solo_block_is_not_a_meeting() {
+        assert!(!is_meeting(&event(1, Some(true))));
+        assert!(!is_meeting(&event(0, None)));
+    }
+
+    #[test]
+    fn two_attendees_is_a_meeting() {
+        assert!(is_meeting(&event(2, Some(true))));
+    }
+
+    #[test]
+    fn window_ends_on_sunday_of_the_current_week() {
+        let d = |s| NaiveDate::parse_from_str(s, "%Y-%m-%d").unwrap();
+        let far = d("2027-01-01");
+        assert_eq!(window_end(far, d("2026-11-02")), d("2026-11-08"));
+        assert_eq!(window_end(far, d("2026-11-08")), d("2026-11-08"));
+        assert_eq!(
+            window_end(d("2026-11-04"), d("2026-11-02")),
+            d("2026-11-04")
+        );
     }
 }

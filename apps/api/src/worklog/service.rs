@@ -2,9 +2,9 @@ use chrono::NaiveDate;
 use sqlx::SqlitePool;
 
 use crate::cycle::model::Week;
+use crate::integrations::model::IntegrationConfig;
 use crate::kernel::crypto::UserCrypto;
 use crate::kernel::error::AppError;
-use crate::integrations::model::IntegrationConfig;
 
 use super::model::{BragEntry, BulkUpdateEntries, UpdateEntry};
 
@@ -130,7 +130,8 @@ pub async fn exclude_drive_file(
     Ok(())
 }
 
-/// Excludes a Google Calendar event series: adds to exclusion list and soft-deletes all entries.
+/// Excludes a Google Calendar event series from the logbook: adds it to the exclusion list and
+/// soft-deletes its entries. The sync keeps storing the series (hidden) for the week calendar.
 pub async fn exclude_calendar_event(
     pool: &SqlitePool,
     user_id: i64,
@@ -223,10 +224,7 @@ pub async fn bulk_update_entries(
         return Err(AppError::BadRequest("No entry IDs provided".to_string()));
     }
 
-    let is_replace = input
-        .merge_mode
-        .as_deref()
-        .is_some_and(|m| m == "replace");
+    let is_replace = input.merge_mode.as_deref().is_some_and(|m| m == "replace");
 
     let mut updated = 0usize;
 

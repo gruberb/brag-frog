@@ -49,8 +49,10 @@ export function EntryActions({ entry, onDone }: { entry: Entry; onDone: () => vo
       )}
       {excludable && (
         <ConfirmAction
-          title={entry.source === 'google_calendar' ? 'Stop syncing this event series' : 'Stop syncing this file'}
-          message="Its entries are hidden and it is skipped by future syncs. You can restore it under Settings, Integrations."
+          title={entry.source === 'google_calendar' ? 'Hide this event series from the logbook' : 'Stop syncing this file'}
+          message={entry.source === 'google_calendar'
+            ? 'Its meetings stay in the week calendar but leave the logbook, reports and AI drafts. You can restore it under Settings, Integrations.'
+            : 'Its entries are hidden and it is skipped by future syncs. You can restore it under Settings, Integrations.'}
           onConfirm={async () => {
             try {
               await exclude.mutateAsync(entry.id);
@@ -60,7 +62,7 @@ export function EntryActions({ entry, onDone }: { entry: Entry; onDone: () => vo
             }
           }}
           trigger={(open) => (
-            <Button onClick={open}>{entry.source === 'google_calendar' ? 'Stop syncing this event' : 'Stop syncing this file'}</Button>
+            <Button onClick={open}>{entry.source === 'google_calendar' ? 'Hide series from logbook' : 'Stop syncing this file'}</Button>
           )}
         />
       )}
