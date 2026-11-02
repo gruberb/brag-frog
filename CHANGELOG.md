@@ -2,6 +2,17 @@
 
 All notable changes to Brag Frog will be documented in this file.
 
+## [6.7.1] - 2026-11-02
+
+### Changed
+- Calendar: excluding an event series ("Hide series from logbook", was "Stop syncing this event") now only removes it from the logbook, reports and AI drafts. Its meetings still show in the Today week calendar, which mirrors Google Calendar. Meetings deleted from the logbook also stay in the week calendar.
+
+### Fixed
+- Calendar: meetings whose organizer hides the guest list (for example company all-hands) were never synced, because Google returns only your own attendee entry for them and the sync treated them as personal blocks. Events organized by someone else are now synced; solo blocks you create yourself are still skipped.
+- Calendar: a meeting you declined, or one that was cancelled, after it had synced stayed in the week calendar. Each sync now removes meetings Google no longer returns. Meetings with prep notes, an AI document or a linked priority are kept.
+- Calendar: excluding a series edited with "this and following events" did not catch instances created after the exclusion, so they kept showing up in the logbook. Exclusion now matches the split series too.
+- Calendar: the sync fetched up to the Monday after the current week; it now stops on Sunday. A calendar with more than 100 result pages now fails the sync instead of saving a truncated list.
+
 ## [6.7.0] - 2026-10-21
 
 ### Changed
