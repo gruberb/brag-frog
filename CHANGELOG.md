@@ -2,6 +2,17 @@
 
 All notable changes to Brag Frog will be documented in this file.
 
+## [6.7.2] - 2026-12-04
+
+### Added
+- Priorities: completed department goals have a "Reopen goal" button.
+
+### Fixed
+- Priorities: posting an update with On track, Progressing or At risk on a completed or cancelled priority now moves it back to Active. Before, only the badge changed and the priority stayed under Done. Posting Completed on an open priority moves it to Done.
+- Priorities: reopening a priority under a completed goal, by posting an update, changing its status or moving it to that goal, reopens the goal too.
+- Priorities: "Mark completed" now records the completion date, and reopening a priority clears it. Before, only "Complete goal" set the date, so priorities completed one at a time showed "Ongoing" under Done.
+- Priorities: an open goal with no open priorities, for example a new goal, now shows under Active instead of only under All.
+
 ## [6.7.1] - 2026-11-02
 
 ### Changed
