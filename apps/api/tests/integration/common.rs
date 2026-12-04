@@ -11,15 +11,15 @@ use tower::ServiceExt;
 use tower_sessions::{MemoryStore, SessionManagerLayer};
 
 use brag_frog::AppState;
+use brag_frog::cycle::model::Week;
 use brag_frog::db;
-use brag_frog::worklog::model::BragEntry;
-use brag_frog::worklog::model::CreateEntry;
+use brag_frog::kernel::config::Config;
+use brag_frog::kernel::crypto::{Crypto, UserCrypto};
 use brag_frog::objectives::model::{
     CreateDepartmentGoal, CreatePriority, DepartmentGoal, Priority,
 };
-use brag_frog::cycle::model::Week;
-use brag_frog::kernel::config::Config;
-use brag_frog::kernel::crypto::{Crypto, UserCrypto};
+use brag_frog::worklog::model::BragEntry;
+use brag_frog::worklog::model::CreateEntry;
 use sqlx::SqlitePool;
 
 /// Initialize OnceLock configs exactly once across all tests.
@@ -183,10 +183,7 @@ impl TestApp {
             .unwrap();
         let body = String::from_utf8_lossy(&body_bytes).to_string();
 
-        TestResponse {
-            status,
-            body,
-        }
+        TestResponse { status, body }
     }
 }
 

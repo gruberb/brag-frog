@@ -11,7 +11,14 @@ use crate::kernel::error::AppError;
 const MAX_SEARCH_PAGES: usize = 50;
 
 const SEARCH_FIELDS: &[&str] = &[
-    "summary", "status", "created", "updated", "issuetype", "project", "assignee", "creator",
+    "summary",
+    "status",
+    "created",
+    "updated",
+    "issuetype",
+    "project",
+    "assignee",
+    "creator",
 ];
 
 /// Syncs Jira issues via the v3 REST API using JQL filtered by assignee/creator and date range.
@@ -54,9 +61,7 @@ impl SyncService for JiraSync {
 
         // In public-only mode, exclude security-sensitive projects via JQL.
         // Configured in services.toml as excluded_jira_projects.
-        if public_only
-            && let Some(excluded) = config["excluded_jira_projects"].as_array()
-        {
+        if public_only && let Some(excluded) = config["excluded_jira_projects"].as_array() {
             let projects: Vec<&str> = excluded.iter().filter_map(|v| v.as_str()).collect();
             if !projects.is_empty() {
                 let project_list = projects
@@ -134,9 +139,23 @@ impl SyncService for JiraSync {
             let creator_name = fields["creator"]["displayName"].as_str().unwrap_or("");
 
             let collaborator = if !assignee_email.is_empty() && assignee_email != email {
-                Some(if !assignee_name.is_empty() { assignee_name } else { assignee_email }.to_string())
+                Some(
+                    if !assignee_name.is_empty() {
+                        assignee_name
+                    } else {
+                        assignee_email
+                    }
+                    .to_string(),
+                )
             } else if !creator_email.is_empty() && creator_email != email {
-                Some(if !creator_name.is_empty() { creator_name } else { creator_email }.to_string())
+                Some(
+                    if !creator_name.is_empty() {
+                        creator_name
+                    } else {
+                        creator_email
+                    }
+                    .to_string(),
+                )
             } else {
                 None
             };
@@ -144,7 +163,9 @@ impl SyncService for JiraSync {
             // Progress entries are independent of the current-status filters below: moving an
             // issue is work done that day even if it later went back to To Do.
             if let Some(account_id) = account_id.as_deref() {
-                for (day, to_status) in status_changes_by_day(issue, account_id, start_date, end_date) {
+                for (day, to_status) in
+                    status_changes_by_day(issue, account_id, start_date, end_date)
+                {
                     entries.push(SyncedEntry {
                         source: "jira",
                         source_id: format!("jira-{}:status:{}", key, day),
@@ -167,9 +188,8 @@ impl SyncService for JiraSync {
 
             // Sync settings decide which issues get imported. Excluded ones still go out as
             // refresh-only, so an issue imported while in progress picks up its new status.
-            let include = sync_created
-                || (sync_completed && is_done)
-                || (sync_in_progress && is_in_progress);
+            let include =
+                sync_created || (sync_completed && is_done) || (sync_in_progress && is_in_progress);
 
             let entry_type = match issue_type.as_str() {
                 "bug" => {
@@ -353,7 +373,10 @@ fn status_changes_by_day(
     let mut latest: std::collections::BTreeMap<NaiveDate, (DateTime<FixedOffset>, String)> =
         std::collections::BTreeMap::new();
 
-    let histories = issue["changelog"]["histories"].as_array().map(Vec::as_slice).unwrap_or_default();
+    let histories = issue["changelog"]["histories"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or_default();
     for history in histories {
         if history["author"]["accountId"].as_str() != Some(account_id) {
             continue;
@@ -368,19 +391,27 @@ fn status_changes_by_day(
         if day < start || day > end {
             continue;
         }
-        let items = history["items"].as_array().map(Vec::as_slice).unwrap_or_default();
+        let items = history["items"]
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or_default();
         for item in items.iter().filter(|i| i["field"] == "status") {
             let Some(to_status) = item["toString"].as_str() else {
                 continue;
             };
-            let slot = latest.entry(day).or_insert_with(|| (at, to_status.to_string()));
+            let slot = latest
+                .entry(day)
+                .or_insert_with(|| (at, to_status.to_string()));
             if at >= slot.0 {
                 *slot = (at, to_status.to_string());
             }
         }
     }
 
-    latest.into_iter().map(|(day, (_, status))| (day, status)).collect()
+    latest
+        .into_iter()
+        .map(|(day, (_, status))| (day, status))
+        .collect()
 }
 
 #[cfg(test)]
@@ -431,7 +462,12 @@ mod tests {
     #[test]
     fn ignores_other_authors_other_fields_and_days_outside_the_cycle() {
         let issue = issue(vec![
-            change("acct-someone-else", "2026-09-01T10:00:00.000-0400", "status", "Done"),
+            change(
+                "acct-someone-else",
+                "2026-09-01T10:00:00.000-0400",
+                "status",
+                "Done",
+            ),
             change(ME, "2026-09-02T10:00:00.000-0400", "assignee", "Bastian"),
             change(ME, "2026-06-30T10:00:00.000-0400", "status", "In Progress"),
             change(ME, "not a timestamp", "status", "Done"),
@@ -442,7 +478,12 @@ mod tests {
     #[test]
     fn day_follows_the_timestamp_offset() {
         // 23:30 in Halifax is already the next day in UTC; the user's day is what counts.
-        let issue = issue(vec![change(ME, "2026-10-15T23:30:00.000-0300", "status", "Done")]);
+        let issue = issue(vec![change(
+            ME,
+            "2026-10-15T23:30:00.000-0300",
+            "status",
+            "Done",
+        )]);
         assert_eq!(days(&issue), vec![(date("2026-10-15"), "Done".to_string())]);
     }
 

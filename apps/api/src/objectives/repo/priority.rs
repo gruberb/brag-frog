@@ -5,8 +5,8 @@ use crate::kernel::crypto::UserCrypto;
 use crate::kernel::error::AppError;
 
 use super::super::model::{
-    CreatePriority, PostPriorityUpdate, Priority, PriorityRow, PriorityUpdate,
-    PriorityUpdateRow, UpdatePriority,
+    CreatePriority, PostPriorityUpdate, Priority, PriorityRow, PriorityUpdate, PriorityUpdateRow,
+    UpdatePriority,
 };
 
 const PRIORITY_COLORS: &[&str] = &[

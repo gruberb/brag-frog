@@ -231,6 +231,9 @@ mod tests {
 
     #[test]
     fn unknown_status_counts_as_open() {
-        assert_eq!(active(&[entry("bugzilla", "bug_filed", None)]), [("bug_filed", None)]);
+        assert_eq!(
+            active(&[entry("bugzilla", "bug_filed", None)]),
+            [("bug_filed", None)]
+        );
     }
 }

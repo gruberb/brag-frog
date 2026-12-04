@@ -53,14 +53,19 @@ pub fn router() -> Router<AppState> {
             "/api/v1/settings/people",
             get(settings::list_people).post(settings::upsert_person),
         )
-        .route("/api/v1/settings/people/{id}", delete(settings::delete_person))
+        .route(
+            "/api/v1/settings/people/{id}",
+            delete(settings::delete_person),
+        )
         // entries
         .route("/api/v1/entries", get(entries::list).post(entries::create))
         .route("/api/v1/entries/facets", get(entries::facets_handler))
         .route("/api/v1/entries/bulk", post(entries::bulk))
         .route(
             "/api/v1/entries/{id}",
-            get(entries::get).put(entries::update).delete(entries::delete),
+            get(entries::get)
+                .put(entries::update)
+                .delete(entries::delete),
         )
         .route("/api/v1/entries/{id}/classify", post(entries::classify))
         .route("/api/v1/entries/{id}/exclude", post(entries::exclude))
@@ -71,7 +76,10 @@ pub fn router() -> Router<AppState> {
             "/api/v1/meetings/{entry_id}/prep",
             get(today::get_prep).put(today::put_prep),
         )
-        .route("/api/v1/meetings/{entry_id}/prep/draft", post(today::draft_prep))
+        .route(
+            "/api/v1/meetings/{entry_id}/prep/draft",
+            post(today::draft_prep),
+        )
         .route(
             "/api/v1/priorities",
             get(priorities::list).post(priorities::create_priority),
@@ -91,8 +99,14 @@ pub fn router() -> Router<AppState> {
             put(priorities::update_goal).delete(priorities::delete_goal),
         )
         .route("/api/v1/cycles/{id}/review", get(review::get_review))
-        .route("/api/v1/cycles/{id}/review/{slug}", put(review::save_section))
-        .route("/api/v1/cycles/{id}/review/{slug}/draft", post(review::draft_section))
+        .route(
+            "/api/v1/cycles/{id}/review/{slug}",
+            put(review::save_section),
+        )
+        .route(
+            "/api/v1/cycles/{id}/review/{slug}/draft",
+            post(review::draft_section),
+        )
         .route("/api/v1/cycles/{id}/archive", get(review::get_archive))
         .route("/api/v1/cycles/{id}/bundle", get(bundle::get_bundle))
         .route(
@@ -110,7 +124,10 @@ pub fn router() -> Router<AppState> {
             "/api/v1/integrations/{service}",
             put(integrations::save).delete(integrations::reset),
         )
-        .route("/api/v1/integrations/{service}/test", post(integrations::test))
+        .route(
+            "/api/v1/integrations/{service}/test",
+            post(integrations::test),
+        )
         .route(
             "/api/v1/integrations/{service}/excluded/{id}",
             delete(integrations::restore_excluded),

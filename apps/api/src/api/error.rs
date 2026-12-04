@@ -37,7 +37,6 @@ impl ApiError {
     pub fn not_found(message: impl Into<String>) -> Self {
         Self::new(StatusCode::NOT_FOUND, "not_found", message)
     }
-
 }
 
 impl From<AppError> for ApiError {

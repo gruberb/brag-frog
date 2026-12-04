@@ -515,8 +515,7 @@ async fn fetch_comment_only_entries(
         if !resp.status().is_success() {
             let status = resp.status();
             let text = resp.text().await.unwrap_or_default();
-            let message =
-                extract_api_error(&text).unwrap_or_else(|| format!("HTTP {}", status));
+            let message = extract_api_error(&text).unwrap_or_else(|| format!("HTTP {}", status));
             return Err(AppError::Internal(format!("Drive Files API: {}", message)));
         }
 
@@ -597,13 +596,10 @@ async fn fetch_user_comment_dates(
             "https://www.googleapis.com/drive/v3/files/{}/comments",
             file_id
         );
-        let mut req = http
-            .get(&url)
-            .bearer_auth(access_token)
-            .query(&[
-                ("fields", "nextPageToken,comments(author(me),createdTime)"),
-                ("pageSize", "100"),
-            ]);
+        let mut req = http.get(&url).bearer_auth(access_token).query(&[
+            ("fields", "nextPageToken,comments(author(me),createdTime)"),
+            ("pageSize", "100"),
+        ]);
         if let Some(ref pt) = page_token {
             req = req.query(&[("pageToken", pt.as_str())]);
         }
@@ -617,11 +613,7 @@ async fn fetch_user_comment_dates(
         let result: CommentsListResponse = resp.json().await?;
 
         for comment in &result.comments {
-            let is_me = comment
-                .author
-                .as_ref()
-                .and_then(|a| a.me)
-                .unwrap_or(false);
+            let is_me = comment.author.as_ref().and_then(|a| a.me).unwrap_or(false);
             if !is_me {
                 continue;
             }

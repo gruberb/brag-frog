@@ -1,10 +1,10 @@
 use super::common;
 
+use brag_frog::cycle::model::{BragPhase, Week};
+use brag_frog::objectives::model::DepartmentGoal;
+use brag_frog::review::model::Summary;
 use brag_frog::worklog::model::BragEntry;
 use brag_frog::worklog::model::{CreateEntry, UpdateEntry};
-use brag_frog::objectives::model::DepartmentGoal;
-use brag_frog::cycle::model::{BragPhase, Week};
-use brag_frog::review::model::Summary;
 
 #[tokio::test]
 async fn test_entry_crud() {
@@ -156,14 +156,9 @@ async fn test_phase_cascade_delete() {
         .await
         .unwrap();
 
-    let _goal = common::create_test_department_goal(
-        &pool,
-        phase_id,
-        user_id,
-        "Cascade Goal",
-        &user_crypto,
-    )
-    .await;
+    let _goal =
+        common::create_test_department_goal(&pool, phase_id, user_id, "Cascade Goal", &user_crypto)
+            .await;
 
     Summary::upsert_with_format(
         &pool,
@@ -229,14 +224,9 @@ async fn test_priority_department_goal_hierarchy() {
         .unwrap();
 
     // Create a department goal
-    let goal = common::create_test_department_goal(
-        &pool,
-        phase_id,
-        user_id,
-        "Ship OHTTP",
-        &user_crypto,
-    )
-    .await;
+    let goal =
+        common::create_test_department_goal(&pool, phase_id, user_id, "Ship OHTTP", &user_crypto)
+            .await;
 
     // Create a priority under the department goal
     let priority = common::create_test_priority(
@@ -299,11 +289,9 @@ async fn test_filter_by_department_goal_id() {
         common::create_test_week(&pool, phase_id, 10, 2025, "2025-03-03", "2025-03-09").await;
 
     let goal_a =
-        common::create_test_department_goal(&pool, phase_id, user_id, "Goal A", &user_crypto)
-            .await;
+        common::create_test_department_goal(&pool, phase_id, user_id, "Goal A", &user_crypto).await;
     let goal_b =
-        common::create_test_department_goal(&pool, phase_id, user_id, "Goal B", &user_crypto)
-            .await;
+        common::create_test_department_goal(&pool, phase_id, user_id, "Goal B", &user_crypto).await;
     let pri_a = common::create_test_priority(
         &pool,
         phase_id,
@@ -391,24 +379,12 @@ async fn test_filter_by_priority_id() {
     let week =
         common::create_test_week(&pool, phase_id, 11, 2025, "2025-03-10", "2025-03-16").await;
 
-    let pri1 = common::create_test_priority(
-        &pool,
-        phase_id,
-        user_id,
-        "Priority 1",
-        None,
-        &user_crypto,
-    )
-    .await;
-    let pri2 = common::create_test_priority(
-        &pool,
-        phase_id,
-        user_id,
-        "Priority 2",
-        None,
-        &user_crypto,
-    )
-    .await;
+    let pri1 =
+        common::create_test_priority(&pool, phase_id, user_id, "Priority 1", None, &user_crypto)
+            .await;
+    let pri2 =
+        common::create_test_priority(&pool, phase_id, user_id, "Priority 2", None, &user_crypto)
+            .await;
 
     let e1 = common::create_test_entry(
         &pool,
@@ -461,8 +437,7 @@ async fn test_filter_by_both_goal_and_priority() {
         common::create_test_week(&pool, phase_id, 12, 2025, "2025-03-17", "2025-03-23").await;
 
     let goal =
-        common::create_test_department_goal(&pool, phase_id, user_id, "Goal X", &user_crypto)
-            .await;
+        common::create_test_department_goal(&pool, phase_id, user_id, "Goal X", &user_crypto).await;
     let pri_in_goal = common::create_test_priority(
         &pool,
         phase_id,
@@ -886,15 +861,9 @@ async fn test_entry_sync_upsert_preserves_priority() {
     let week =
         common::create_test_week(&pool, phase_id, 17, 2025, "2025-04-21", "2025-04-27").await;
 
-    let priority = common::create_test_priority(
-        &pool,
-        phase_id,
-        user_id,
-        "My Priority",
-        None,
-        &user_crypto,
-    )
-    .await;
+    let priority =
+        common::create_test_priority(&pool, phase_id, user_id, "My Priority", None, &user_crypto)
+            .await;
 
     // Create entry from sync (no priority_id)
     let synced = BragEntry::create_from_sync(

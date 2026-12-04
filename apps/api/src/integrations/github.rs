@@ -69,7 +69,15 @@ impl SyncService for GitHubSync {
                 tracing::info!(login = %login, "Auto-detected GitHub username");
                 return self
                     .sync_with_username(
-                        client, token, config, &GitHubUser { username: &login, orgs_str }, start_date, end_date,
+                        client,
+                        token,
+                        config,
+                        &GitHubUser {
+                            username: &login,
+                            orgs_str,
+                        },
+                        start_date,
+                        end_date,
                     )
                     .await;
             }
@@ -79,7 +87,12 @@ impl SyncService for GitHubSync {
         }
 
         self.sync_with_username(
-            client, token, config, &GitHubUser { username, orgs_str }, start_date, end_date,
+            client,
+            token,
+            config,
+            &GitHubUser { username, orgs_str },
+            start_date,
+            end_date,
         )
         .await
     }
@@ -148,8 +161,9 @@ impl GitHubSync {
         let sync_merged = config["sync_pr_merged"].as_bool().unwrap_or(true);
         let sync_reviewed = config["sync_pr_reviewed"].as_bool().unwrap_or(true);
         let sync_review_requested = config["sync_pr_review_requested"].as_bool().unwrap_or(true);
-        let review_requested_teams =
-            config["sync_pr_review_requested_teams"].as_bool().unwrap_or(false);
+        let review_requested_teams = config["sync_pr_review_requested_teams"]
+            .as_bool()
+            .unwrap_or(false);
         let skip_filter: String = parse_repo_list(config["skip_repos"].as_str().unwrap_or(""))
             .map_err(AppError::BadRequest)?
             .iter()
@@ -158,7 +172,8 @@ impl GitHubSync {
         let sync_pr_development = config["sync_pr_development"].as_bool().unwrap_or(true);
 
         // Split comma-separated orgs, trimming whitespace
-        let orgs: Vec<&str> = user.orgs_str
+        let orgs: Vec<&str> = user
+            .orgs_str
             .split(',')
             .map(|s| s.trim())
             .filter(|s| !s.is_empty())
@@ -235,14 +250,17 @@ impl GitHubSync {
 pub(crate) fn parse_repo_list(value: &str) -> Result<Vec<&str>, String> {
     let valid_part = |p: &str| {
         !p.is_empty()
-            && p.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+            && p.chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
     };
     value
         .split(|c: char| c == ',' || c.is_whitespace())
         .filter(|r| !r.is_empty())
         .map(|r| match r.split_once('/') {
             Some((owner, repo)) if valid_part(owner) && valid_part(repo) => Ok(r),
-            _ => Err(format!("\"{r}\" is not a repository. Use owner/repo, separated by commas.")),
+            _ => Err(format!(
+                "\"{r}\" is not a repository. Use owner/repo, separated by commas."
+            )),
         })
         .collect()
 }
@@ -288,8 +306,11 @@ async fn fetch_prs(p: &FetchPrsParams<'_>) -> Result<Vec<SyncedEntry>, AppError>
     };
 
     // Shared by every query below: visibility plus the skipped repositories.
-    let visibility_filter =
-        format!("{}{}", if p.public_only { "is:public " } else { "" }, p.skip_filter);
+    let visibility_filter = format!(
+        "{}{}",
+        if p.public_only { "is:public " } else { "" },
+        p.skip_filter
+    );
 
     let search_query = match p.query_type {
         GitHubQueryType::Authored => format!(
@@ -313,7 +334,11 @@ async fn fetch_prs(p: &FetchPrsParams<'_>) -> Result<Vec<SyncedEntry>, AppError>
             "is:pr is:open archived:false {}{}{}:{}",
             visibility_filter,
             org_filter,
-            if p.review_requested_teams { "review-requested" } else { "user-review-requested" },
+            if p.review_requested_teams {
+                "review-requested"
+            } else {
+                "user-review-requested"
+            },
             safe_username
         ),
     };
@@ -325,14 +350,14 @@ async fn fetch_prs(p: &FetchPrsParams<'_>) -> Result<Vec<SyncedEntry>, AppError>
     // details, private code snippets, security review discussion) that should
     // not be stored in Brag Frog.
     // Include commits connection for Authored queries when development tracking is enabled
-    let commits_fragment = if p.sync_pr_development && matches!(p.query_type, GitHubQueryType::Authored)
-    {
-        r#"commits(last: 100) {
+    let commits_fragment =
+        if p.sync_pr_development && matches!(p.query_type, GitHubQueryType::Authored) {
+            r#"commits(last: 100) {
                                 nodes { commit { committedDate } }
                             }"#
-    } else {
-        ""
-    };
+        } else {
+            ""
+        };
 
     // For Authored/Merged PRs, fetch reviewers; for PRs to review, fetch the PR author
     let collaborator_fragment = match p.query_type {
@@ -341,9 +366,7 @@ async fn fetch_prs(p: &FetchPrsParams<'_>) -> Result<Vec<SyncedEntry>, AppError>
                                 nodes { author { login } }
                             }"#
         }
-        GitHubQueryType::Reviewed | GitHubQueryType::ReviewRequested => {
-            r#"author { login }"#
-        }
+        GitHubQueryType::Reviewed | GitHubQueryType::ReviewRequested => r#"author { login }"#,
     };
 
     let graphql_query = serde_json::json!({
@@ -372,7 +395,8 @@ async fn fetch_prs(p: &FetchPrsParams<'_>) -> Result<Vec<SyncedEntry>, AppError>
         "#, search_query, commits_fragment, collaborator_fragment)
     });
 
-    let resp = p.client
+    let resp = p
+        .client
         .post("https://api.github.com/graphql")
         .header("Authorization", format!("bearer {}", p.token))
         .header("User-Agent", "brag-frog")
@@ -471,39 +495,40 @@ async fn fetch_prs(p: &FetchPrsParams<'_>) -> Result<Vec<SyncedEntry>, AppError>
 
                         // Generate per-day development entries from commit dates
                         if p.sync_pr_development
-                            && let Some(commit_nodes) = node["commits"]["nodes"].as_array() {
-                                let mut dev_dates = std::collections::BTreeSet::new();
-                                for cn in commit_nodes {
-                                    if let Some(date_str) = cn["commit"]["committedDate"].as_str() {
-                                        let date = parse_date(date_str, &p.start_date);
-                                        // Filter to phase range
-                                        if date >= p.start_date.to_string()
-                                            && date <= p.end_date.to_string()
-                                        {
-                                            dev_dates.insert(date);
-                                        }
+                            && let Some(commit_nodes) = node["commits"]["nodes"].as_array()
+                        {
+                            let mut dev_dates = std::collections::BTreeSet::new();
+                            for cn in commit_nodes {
+                                if let Some(date_str) = cn["commit"]["committedDate"].as_str() {
+                                    let date = parse_date(date_str, &p.start_date);
+                                    // Filter to phase range
+                                    if date >= p.start_date.to_string()
+                                        && date <= p.end_date.to_string()
+                                    {
+                                        dev_dates.insert(date);
                                     }
                                 }
-                                for date in dev_dates {
-                                    entries.push(SyncedEntry {
-                                        source: "github",
-                                        source_id: format!("{}#PR{}:dev:{}", repo, number, date),
-                                        source_url: Some(url.clone()),
-                                        title: title.clone(),
-                                        description: None,
-                                        entry_type: "pr_development",
-                                        status: Some(state.clone()),
-                                        repository: Some(repo.clone()),
-                                        occurred_at: date,
-                                        meeting_role: None,
-                                        recurring_group: None,
-                                        start_time: None,
-                                        end_time: None,
-                                        collaborators: collaborators.clone(),
-                                        refresh_only: false,
-                                    });
-                                }
                             }
+                            for date in dev_dates {
+                                entries.push(SyncedEntry {
+                                    source: "github",
+                                    source_id: format!("{}#PR{}:dev:{}", repo, number, date),
+                                    source_url: Some(url.clone()),
+                                    title: title.clone(),
+                                    description: None,
+                                    entry_type: "pr_development",
+                                    status: Some(state.clone()),
+                                    repository: Some(repo.clone()),
+                                    occurred_at: date,
+                                    meeting_role: None,
+                                    recurring_group: None,
+                                    start_time: None,
+                                    end_time: None,
+                                    collaborators: collaborators.clone(),
+                                    refresh_only: false,
+                                });
+                            }
+                        }
                     }
                     GitHubQueryType::Merged => {
                         if merged_at.is_empty() {
@@ -598,7 +623,11 @@ mod tests {
     fn repo_list_accepts_owner_repo_and_rejects_the_rest() {
         assert_eq!(
             parse_repo_list(" mozilla-services/merino,mozilla/uniffi-rs\nowner/repo.js ").unwrap(),
-            ["mozilla-services/merino", "mozilla/uniffi-rs", "owner/repo.js"]
+            [
+                "mozilla-services/merino",
+                "mozilla/uniffi-rs",
+                "owner/repo.js"
+            ]
         );
         assert_eq!(parse_repo_list("").unwrap(), Vec::<&str>::new());
         for bad in ["merino", "a/b/c", "a/\"b", "a/b OR is:closed", "/repo"] {

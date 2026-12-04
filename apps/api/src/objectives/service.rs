@@ -4,7 +4,10 @@ use sqlx::SqlitePool;
 
 use crate::kernel::crypto::UserCrypto;
 use crate::kernel::error::AppError;
-use crate::objectives::{import, model::{CreateDepartmentGoal, CreatePriority, DepartmentGoal, Priority}};
+use crate::objectives::{
+    import,
+    model::{CreateDepartmentGoal, CreatePriority, DepartmentGoal, Priority},
+};
 
 /// Status display ordering for priority sorting: active first, terminal states last.
 fn status_sort_key(status: &str) -> u8 {
@@ -39,10 +42,7 @@ pub fn group_by_department_goal(
 
     for p in priorities {
         if let Some(gid) = p.department_goal_id {
-            goal_priorities
-                .entry(gid.to_string())
-                .or_default()
-                .push(p);
+            goal_priorities.entry(gid.to_string()).or_default().push(p);
         } else {
             unassigned.push(p);
         }
@@ -100,7 +100,9 @@ pub async fn import_lattice_rows(
             .await?
         } else {
             let goal = DepartmentGoal::create(
-                pool, phase_id, user_id,
+                pool,
+                phase_id,
+                user_id,
                 &CreateDepartmentGoal {
                     title: row.goal_name.clone(),
                     description: row.description.clone(),
@@ -108,7 +110,8 @@ pub async fn import_lattice_rows(
                 },
                 Some("lattice"),
                 crypto,
-            ).await?;
+            )
+            .await?;
             goal.id
         };
 
@@ -210,7 +213,9 @@ pub async fn import_lattice_rows(
             let tracking = import::map_tracking_status(row.status.as_deref());
             let tier = import::map_tier(row.goal_type.as_deref());
             Priority::create(
-                pool, phase_id, user_id,
+                pool,
+                phase_id,
+                user_id,
                 &CreatePriority {
                     title: row.goal_name.clone(),
                     status: Some(status.to_string()),
@@ -227,10 +232,10 @@ pub async fn import_lattice_rows(
                     tier: tier.map(|s| s.to_string()),
                 },
                 crypto,
-            ).await?;
+            )
+            .await?;
         }
     }
 
     Ok(())
 }
-

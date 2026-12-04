@@ -1,8 +1,6 @@
 use sqlx::SqlitePool;
 
-use crate::cycle::model::{
-    CreateMeetingRule, MeetingPrepNote, MeetingPrepNoteRow, MeetingRule,
-};
+use crate::cycle::model::{CreateMeetingRule, MeetingPrepNote, MeetingPrepNoteRow, MeetingRule};
 use crate::kernel::crypto::UserCrypto;
 use crate::kernel::error::AppError;
 
@@ -66,7 +64,6 @@ impl MeetingPrepNote {
 
         row.decrypt(crypto)
     }
-
 }
 
 // ---------------------------------------------------------------------------

@@ -1,8 +1,8 @@
 use sqlx::SqlitePool;
 
-use crate::review::model::{AiDocument, AiDocumentRow};
 use crate::kernel::crypto::UserCrypto;
 use crate::kernel::error::AppError;
+use crate::review::model::{AiDocument, AiDocumentRow};
 
 impl AiDocument {
     /// Find previous preps for the same recurring meeting series.
@@ -21,5 +21,4 @@ impl AiDocument {
         .await?;
         rows.into_iter().map(|r| r.decrypt(crypto)).collect()
     }
-
 }

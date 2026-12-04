@@ -3,7 +3,9 @@ use sqlx::SqlitePool;
 use crate::kernel::crypto::UserCrypto;
 use crate::kernel::error::AppError;
 
-use super::super::model::{CreateDepartmentGoal, DepartmentGoal, DepartmentGoalRow, UpdateDepartmentGoal};
+use super::super::model::{
+    CreateDepartmentGoal, DepartmentGoal, DepartmentGoalRow, UpdateDepartmentGoal,
+};
 
 impl DepartmentGoal {
     /// All department goals for a phase, ordered by sort_order.

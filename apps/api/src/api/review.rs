@@ -18,13 +18,11 @@ use super::scope::owned_cycle;
 use crate::AppState;
 use crate::ai::get_ai_client;
 use crate::ai::prompts::build_self_reflection_prompt;
+use crate::archive;
 use crate::cycle::model::Week;
 use crate::identity::model::User;
 use crate::objectives::model::{DepartmentGoal, Priority};
-use crate::archive;
-use crate::review::model::{
-    ReviewSection, Summary, get_section, review_config,
-};
+use crate::review::model::{ReviewSection, Summary, get_section, review_config};
 use crate::worklog::model::BragEntry;
 
 const CONTENT_FORMATS: &[&str] = &["markdown", "blocknote"];

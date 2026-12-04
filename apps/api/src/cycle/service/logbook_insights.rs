@@ -79,7 +79,12 @@ fn trimmed(v: &Option<String>) -> Option<&str> {
 }
 
 fn has_any(csv: &Option<String>, wanted: &[String]) -> bool {
-    let have: Vec<&str> = csv.as_deref().unwrap_or("").split(',').map(str::trim).collect();
+    let have: Vec<&str> = csv
+        .as_deref()
+        .unwrap_or("")
+        .split(',')
+        .map(str::trim)
+        .collect();
     wanted.iter().any(|w| have.contains(&w.as_str()))
 }
 

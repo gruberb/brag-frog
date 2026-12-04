@@ -168,7 +168,14 @@ async fn trends_kpis_count_opened_and_closed_work() {
         "bug_fixed",
     ] {
         common::create_test_entry(
-            &app.pool, user_id, w.id, "t", ty, "2025-01-07", None, &crypto,
+            &app.pool,
+            user_id,
+            w.id,
+            "t",
+            ty,
+            "2025-01-07",
+            None,
+            &crypto,
         )
         .await;
     }
@@ -353,7 +360,12 @@ async fn integration_write_errors() {
         )
         .await;
     assert_eq!(bad_repos.status, StatusCode::UNPROCESSABLE_ENTITY);
-    assert!(bad_repos.json()["error"]["message"].as_str().unwrap().contains("owner/repo"));
+    assert!(
+        bad_repos.json()["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("owner/repo")
+    );
 
     // Atlassian needs a token and none is saved.
     let no_token = app

@@ -1,11 +1,14 @@
 use std::sync::Arc;
 
 use crate::AppState;
-use crate::kernel::error::AppError;
 use crate::integrations::model::IntegrationConfig;
+use crate::kernel::error::AppError;
 
 /// Get an AI client from the user's DB-stored Claude integration token.
-pub async fn get_ai_client(state: &AppState, user_id: i64) -> Result<Arc<super::AiClient>, AppError> {
+pub async fn get_ai_client(
+    state: &AppState,
+    user_id: i64,
+) -> Result<Arc<super::AiClient>, AppError> {
     let user_crypto = state.crypto.for_user(user_id)?;
     let integration = IntegrationConfig::find_by_service(&state.db, user_id, "claude").await?;
     if let Some(config) = integration

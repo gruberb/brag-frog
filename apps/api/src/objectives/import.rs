@@ -12,13 +12,30 @@ pub struct LatticeRow {
     pub goal_type: Option<String>,
     #[serde(alias = "Status", default)]
     pub status: Option<String>,
-    #[serde(alias = "Due date", alias = "Due Date", alias = "End date", alias = "End Date", default)]
+    #[serde(
+        alias = "Due date",
+        alias = "Due Date",
+        alias = "End date",
+        alias = "End Date",
+        default
+    )]
     pub due_date: Option<String>,
-    #[serde(alias = "Goal ID", alias = "Goal Id", alias = "ID", alias = "Id", default)]
+    #[serde(
+        alias = "Goal ID",
+        alias = "Goal Id",
+        alias = "ID",
+        alias = "Id",
+        default
+    )]
     pub goal_id: Option<String>,
     #[serde(alias = "Parent ID", alias = "Parent Id", default)]
     pub parent_id: Option<String>,
-    #[serde(alias = "Parent goal", alias = "Parent Goal", alias = "Parent", default)]
+    #[serde(
+        alias = "Parent goal",
+        alias = "Parent Goal",
+        alias = "Parent",
+        default
+    )]
     pub parent_goal: Option<String>,
 }
 
@@ -75,10 +92,15 @@ pub fn map_tracking_status(lattice_status: Option<&str>) -> Option<&'static str>
     match lattice_status.map(|s| s.trim().to_lowercase()).as_deref() {
         Some("on track") | Some("on-track") => Some("on_track"),
         Some("progressing") => Some("progressing"),
-        Some("behind") | Some("at risk") | Some("at-risk") | Some("off track") | Some("off-track") => Some("off_track"),
-        Some("closed") | Some("achieved") | Some("completed") | Some("complete") => Some("complete"),
+        Some("behind") | Some("at risk") | Some("at-risk") | Some("off track")
+        | Some("off-track") => Some("off_track"),
+        Some("closed") | Some("achieved") | Some("completed") | Some("complete") => {
+            Some("complete")
+        }
         Some("incomplete") => Some("incomplete"),
-        Some("not started") | Some("not-started") | Some("no update") | Some("no-update") => Some("no_update"),
+        Some("not started") | Some("not-started") | Some("no update") | Some("no-update") => {
+            Some("no_update")
+        }
         _ => None,
     }
 }

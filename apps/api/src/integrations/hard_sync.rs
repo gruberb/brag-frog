@@ -5,11 +5,7 @@ use crate::worklog::model::BragEntry;
 
 /// Hard sync: clears soft-deletes, re-syncs, then removes entries the sync no longer returns.
 /// Shared by the JSON API and the background sync.
-pub async fn run_hard_sync(
-    state: &AppState,
-    user_id: i64,
-    service: &str,
-) -> Result<(), AppError> {
+pub async fn run_hard_sync(state: &AppState, user_id: i64, service: &str) -> Result<(), AppError> {
     // Map service to its source names used in brag_entries.source
     let sources = super::catalog::service_to_sources(service);
 

@@ -57,9 +57,7 @@ pub fn spawn_sync_service(state: AppState, user_id: i64, service: String, hard: 
             UserSyncStatus {
                 is_syncing: false,
                 current_service: None,
-                last_synced_at: Some(
-                    chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string(),
-                ),
+                last_synced_at: Some(chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string()),
                 last_error,
                 services_remaining: 0,
                 services_total: 1,

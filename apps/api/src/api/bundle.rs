@@ -12,7 +12,7 @@ use super::auth::ApiAuth;
 use super::dto::CycleDto;
 use super::entries::EntryDto;
 use super::error::ApiResult;
-use super::priorities::{PriorityUpdateDto, PrioritiesResponse, load_priorities};
+use super::priorities::{PrioritiesResponse, PriorityUpdateDto, load_priorities};
 use super::review::{ReviewResponse, load_review};
 use super::scope::owned_cycle;
 use crate::AppState;

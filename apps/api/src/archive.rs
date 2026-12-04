@@ -93,7 +93,17 @@ pub async fn contribution_examples(
     phase_id: i64,
     crypto: &UserCrypto,
 ) -> Result<Vec<ContributionExample>, AppError> {
-    type Row = (i64, i64, Vec<u8>, Blob, Blob, Option<String>, Blob, Option<String>, String);
+    type Row = (
+        i64,
+        i64,
+        Vec<u8>,
+        Blob,
+        Blob,
+        Option<String>,
+        Blob,
+        Option<String>,
+        String,
+    );
     let rows: Vec<Row> = sqlx::query_as(
         "SELECT id, phase_id, title, outcome, behaviors, impact_level, learnings, assessment_type, status \
          FROM contribution_examples WHERE phase_id = ? ORDER BY sort_order, id",
@@ -103,7 +113,17 @@ pub async fn contribution_examples(
     .await?;
     rows.into_iter()
         .map(
-            |(id, phase_id, title, outcome, behaviors, impact_level, learnings, assessment_type, status)| {
+            |(
+                id,
+                phase_id,
+                title,
+                outcome,
+                behaviors,
+                impact_level,
+                learnings,
+                assessment_type,
+                status,
+            )| {
                 Ok(ContributionExample {
                     id,
                     phase_id,

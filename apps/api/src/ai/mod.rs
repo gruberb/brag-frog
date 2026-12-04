@@ -92,8 +92,15 @@ impl AiClient {
         let request = ClaudeRequest {
             model: &self.settings.model,
             max_tokens: MAX_TOKENS,
-            messages: vec![ClaudeMessage { role: "user", content: prompt }],
-            output_config: self.settings.effort.as_deref().map(|effort| OutputConfig { effort }),
+            messages: vec![ClaudeMessage {
+                role: "user",
+                content: prompt,
+            }],
+            output_config: self
+                .settings
+                .effort
+                .as_deref()
+                .map(|effort| OutputConfig { effort }),
             fallbacks: self.settings.fallbacks.as_deref(),
         };
 

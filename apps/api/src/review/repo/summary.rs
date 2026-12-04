@@ -1,8 +1,8 @@
 use sqlx::SqlitePool;
 
-use crate::review::model::{Summary, SummaryRow};
 use crate::kernel::crypto::UserCrypto;
 use crate::kernel::error::AppError;
+use crate::review::model::{Summary, SummaryRow};
 
 impl Summary {
     /// All summaries for a phase, ordered by ID.

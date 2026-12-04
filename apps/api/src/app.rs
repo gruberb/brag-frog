@@ -239,7 +239,11 @@ mod tests {
                 .unwrap()
         };
 
-        let toml = app.clone().oneshot(request("/review_sections.toml")).await.unwrap();
+        let toml = app
+            .clone()
+            .oneshot(request("/review_sections.toml"))
+            .await
+            .unwrap();
         assert_eq!(toml.status(), StatusCode::NOT_FOUND);
 
         let css = app.oneshot(request("/tokens.css")).await.unwrap();

@@ -16,13 +16,13 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::auth::ApiAuth;
+use super::entries::filtered_entries;
 use super::error::{ApiError, ApiResult};
 use super::scope::{owned_cycle, resolve_cycle};
 use crate::AppState;
 use crate::ai::get_ai_client;
 use crate::ai::prompts::build_report_prompt;
 use crate::cycle::service::logbook_insights::LogbookFilter;
-use super::entries::filtered_entries;
 use crate::objectives::model::{DepartmentGoal, Priority};
 use crate::review::model::{NewReport, Report};
 use crate::review::service::report_stats::{

@@ -3,7 +3,6 @@
 
 mod meeting;
 
-
 use serde::{Deserialize, Serialize};
 
 pub use meeting::*;
@@ -53,8 +52,7 @@ pub struct Week {
     pub end_date: String,
 }
 
-impl Week {
-}
+impl Week {}
 
 // Converts ISO year + week number to the Monday of that week.
 pub(crate) fn iso_week_to_date(year: i32, week: u32) -> chrono::NaiveDate {

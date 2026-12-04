@@ -99,7 +99,10 @@ pub const CATEGORIES: &[(&str, &str)] = &[
 
 /// Display label of a category slug.
 pub fn category_label(slug: &str) -> Option<&'static str> {
-    CATEGORIES.iter().find(|(s, _)| *s == slug).map(|(_, label)| *label)
+    CATEGORIES
+        .iter()
+        .find(|(s, _)| *s == slug)
+        .map(|(_, label)| *label)
 }
 
 impl EntryType {
@@ -330,7 +333,6 @@ impl EntryType {
     pub fn is_pending_request_slug(entry_type: &str) -> bool {
         Self::from_slug(entry_type).is_some_and(|t| t.is_pending_request())
     }
-
 }
 
 /// True when a synced status means the item needs no more work. Covers Jira status names,
@@ -339,8 +341,21 @@ impl EntryType {
 /// `None` (unknown) counts as not finished.
 pub fn is_finished_status(status: Option<&str>) -> bool {
     const FINISHED: &[&str] = &[
-        "done", "closed", "resolved", "verified", "complete", "completed", "fixed", "won't do",
-        "wont do", "duplicate", "cancelled", "canceled", "declined", "merged", "abandoned",
+        "done",
+        "closed",
+        "resolved",
+        "verified",
+        "complete",
+        "completed",
+        "fixed",
+        "won't do",
+        "wont do",
+        "duplicate",
+        "cancelled",
+        "canceled",
+        "declined",
+        "merged",
+        "abandoned",
     ];
     let Some(status) = status else {
         return false;
@@ -473,7 +488,6 @@ impl BragEntry {
     pub fn is_synced(&self) -> bool {
         self.source != "manual"
     }
-
 }
 
 /// Form payload for creating a manual entry.
@@ -559,10 +573,26 @@ mod tests {
 
     #[test]
     fn finished_status_across_sources() {
-        for done in ["Done", "Cancelled", "Won't Do", "MERGED", "Abandoned", "RESOLVED WONTFIX", "VERIFIED FIXED"] {
+        for done in [
+            "Done",
+            "Cancelled",
+            "Won't Do",
+            "MERGED",
+            "Abandoned",
+            "RESOLVED WONTFIX",
+            "VERIFIED FIXED",
+        ] {
             assert!(is_finished_status(Some(done)), "{done}");
         }
-        for open in ["In Progress", "In Review", "To Do", "OPEN", "Needs Review", "ASSIGNED", "REOPENED"] {
+        for open in [
+            "In Progress",
+            "In Review",
+            "To Do",
+            "OPEN",
+            "Needs Review",
+            "ASSIGNED",
+            "REOPENED",
+        ] {
             assert!(!is_finished_status(Some(open)), "{open}");
         }
         assert!(!is_finished_status(None));
@@ -588,7 +618,12 @@ mod tests {
     #[test]
     fn every_type_has_a_listed_category() {
         for t in EntryType::ALL {
-            assert!(category_label(t.category()).is_some(), "{:?} -> {}", t, t.category());
+            assert!(
+                category_label(t.category()).is_some(),
+                "{:?} -> {}",
+                t,
+                t.category()
+            );
         }
         // Every listed category is reachable, so the filter never offers an empty choice by design.
         for (cat, _) in CATEGORIES {

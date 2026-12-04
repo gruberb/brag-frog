@@ -38,7 +38,10 @@ async fn me_returns_user_and_active_cycle() {
     assert_eq!(resp.status, StatusCode::OK);
     let body = resp.json();
     assert_eq!(body["user"]["email"], "test@example.com");
-    assert!(body["user"].get("google_id").is_none(), "google_id must not leak");
+    assert!(
+        body["user"].get("google_id").is_none(),
+        "google_id must not leak"
+    );
     assert_eq!(body["active_cycle"]["name"], "Test Phase");
     assert_eq!(body["has_ai"], false);
 }
@@ -65,10 +68,19 @@ async fn state_changing_api_request_requires_csrf_header() {
         .header("cookie", &cookie)
         .body(axum::body::Body::empty())
         .unwrap();
-    let resp = tower::ServiceExt::oneshot(app.app.clone(), req).await.unwrap();
+    let resp = tower::ServiceExt::oneshot(app.app.clone(), req)
+        .await
+        .unwrap();
     assert_eq!(resp.status(), StatusCode::FORBIDDEN);
 
-    let ok = app.json("POST", "/api/v1/auth/logout", Some(json!({})), Some(&cookie)).await;
+    let ok = app
+        .json(
+            "POST",
+            "/api/v1/auth/logout",
+            Some(json!({})),
+            Some(&cookie),
+        )
+        .await;
     assert_eq!(ok.status, StatusCode::NO_CONTENT);
 }
 
@@ -85,6 +97,8 @@ async fn cross_site_post_is_refused_even_with_header() {
         .header("Sec-Fetch-Site", "cross-site")
         .body(axum::body::Body::empty())
         .unwrap();
-    let resp = tower::ServiceExt::oneshot(app.app.clone(), req).await.unwrap();
+    let resp = tower::ServiceExt::oneshot(app.app.clone(), req)
+        .await
+        .unwrap();
     assert_eq!(resp.status(), StatusCode::FORBIDDEN);
 }

@@ -1,5 +1,5 @@
-use std::sync::Arc;
 use dashmap::DashMap;
+use std::sync::Arc;
 
 /// In-memory sync status for a single user, updated by background sync tasks.
 pub struct UserSyncStatus {

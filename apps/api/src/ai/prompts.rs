@@ -1,9 +1,9 @@
 use std::collections::{HashMap, HashSet};
 
+use crate::archive::ContributionExample;
 use crate::cycle::model::MeetingPrepNote;
 use crate::identity::clg::ClgLevel;
 use crate::objectives::model::{DepartmentGoal, Priority};
-use crate::archive::ContributionExample;
 use crate::review::model::{AiDocument, get_section};
 use crate::worklog::model::BragEntry;
 

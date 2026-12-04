@@ -134,7 +134,9 @@ pub async fn delete(
 ) -> Result<StatusCode, ApiError> {
     let phase = owned_cycle(&state, auth.user_id, id).await?;
     if input.confirm_name != phase.name {
-        return Err(ApiError::invalid("confirm_name does not match the cycle name"));
+        return Err(ApiError::invalid(
+            "confirm_name does not match the cycle name",
+        ));
     }
     BragPhase::delete(&state.db, id, auth.user_id).await?;
     Ok(StatusCode::NO_CONTENT)
