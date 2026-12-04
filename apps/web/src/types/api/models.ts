@@ -28,6 +28,7 @@ export type { PriorityDto as Priority } from './PriorityDto';
 export type { PriorityUpdateDto as PriorityUpdate } from './PriorityUpdateDto';
 export type { GoalDto as Goal } from './GoalDto';
 export type { GoalGroup } from './GoalGroup';
+export type { UpdateGoalRequest } from './UpdateGoalRequest';
 export type { CreatePriorityRequest } from './CreatePriorityRequest';
 export type { UpdatePriorityRequest } from './UpdatePriorityRequest';
 export type { PostUpdateRequest } from './PostUpdateRequest';

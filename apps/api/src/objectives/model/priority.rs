@@ -99,6 +99,25 @@ pub struct Priority {
     pub tier: Option<String>,
 }
 
+impl Priority {
+    /// Completed and cancelled priorities are listed under Done.
+    pub fn is_done(&self) -> bool {
+        matches!(self.status.as_str(), "completed" | "cancelled")
+    }
+
+    /// The lifecycle `status` a posted tracking status moves this priority to, when the two
+    /// disagree. The Active/Done split reads `status`, so without this an update reporting
+    /// progress on a done priority would leave it under Done. `incomplete` and `no_update`
+    /// say nothing about the lifecycle.
+    pub fn status_for_tracking(&self, tracking: &str) -> Option<&'static str> {
+        match tracking {
+            "complete" if self.status != "completed" => Some("completed"),
+            "on_track" | "progressing" | "off_track" if self.is_done() => Some("active"),
+            _ => None,
+        }
+    }
+}
+
 /// Form payload for creating a priority.
 #[derive(Debug, Deserialize)]
 pub struct CreatePriority {

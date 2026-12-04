@@ -13,7 +13,7 @@ import { toast, toastError } from '@/stores/toast';
 import type { Priority } from '@/types/api/models';
 import { shortDate } from '@/utils/dates';
 import { isDonePriority, progressPct, trackingMeta } from '@/utils/priorities';
-import { useCompleteGoal, useCreateGoal, useCreatePriority, useDeleteGoal, usePriorities, useUpdateGoal } from '../api/priorities';
+import { useCreateGoal, useCreatePriority, useDeleteGoal, usePriorities, useUpdateGoal } from '../api/priorities';
 import { toCreateRequest, toPriorityFormValues } from '../utils/priority-form-values';
 import { ImportDialog } from './ImportDialog';
 import { PriorityDrawer } from './PriorityDrawer';
@@ -48,7 +48,6 @@ export function PrioritiesPage() {
   const [dlg, setDlg] = useState<'priority' | 'goal' | 'import' | null>(null);
   const createGoal = useCreateGoal();
   const createPriority = useCreatePriority();
-  const completeGoal = useCompleteGoal();
   const updateGoal = useUpdateGoal();
   const deleteGoal = useDeleteGoal();
   const [goalTitle, setGoalTitle] = useState('');
@@ -87,11 +86,13 @@ export function PrioritiesPage() {
       {data && all.length === 0 && <EmptyState title="No priorities yet">{readOnly ? 'This cycle has none.' : 'Add a goal and a priority to get started.'}</EmptyState>}
       {data?.goals.map(({ goal, priorities }) => {
         const rows = priorities.filter(f);
-        if (rows.length === 0 && filter !== 'all') return null;
+        const goalDone = goal.status === 'completed';
+        // An open goal stays under Active without open priorities, so a new or reopened goal stays visible.
+        if (rows.length === 0 && filter !== 'all' && goalDone !== (filter === 'done')) return null;
         return (
           <section key={goal.id} className="goal" aria-label={goal.title}>
             <div className="goal-h">
-              <div><h2>{goal.title}</h2><span className="small muted">Department goal · {priorities.length} priorities{goal.status === 'completed' ? ' · completed' : ''}</span></div>
+              <div><h2>{goal.title}</h2><span className="small muted">Department goal · {priorities.length} priorities{goalDone ? ' · completed' : ''}</span></div>
               {!readOnly && (
                 <div className="row">
                   <Button size="sm" onClick={() => setEditing({ id: goal.id, title: goal.title })}>Edit</Button>
@@ -101,7 +102,11 @@ export function PrioritiesPage() {
                     onConfirm={() => deleteGoal.mutateAsync(goal.id).then(() => toast('Goal deleted')).catch(toastError)}
                     trigger={(open) => <Button size="sm" variant="danger" onClick={open}>Delete</Button>}
                   />
-                  {goal.status !== 'completed' && <Button size="sm" variant="action" onClick={() => completeGoal.mutate(goal.id, { onSuccess: () => toast('Goal completed'), onError: toastError })}>Complete goal</Button>}
+                  {goalDone ? (
+                    <Button size="sm" variant="action" onClick={() => updateGoal.mutate({ id: goal.id, status: 'in_progress' }, { onSuccess: () => toast('Goal reopened'), onError: toastError })}>Reopen goal</Button>
+                  ) : (
+                    <Button size="sm" variant="action" onClick={() => updateGoal.mutate({ id: goal.id, status: 'completed' }, { onSuccess: () => toast('Goal completed'), onError: toastError })}>Complete goal</Button>
+                  )}
                 </div>
               )}
             </div>

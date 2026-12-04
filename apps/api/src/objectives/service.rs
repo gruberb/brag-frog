@@ -6,7 +6,10 @@ use crate::kernel::crypto::UserCrypto;
 use crate::kernel::error::AppError;
 use crate::objectives::{
     import,
-    model::{CreateDepartmentGoal, CreatePriority, DepartmentGoal, Priority},
+    model::{
+        CreateDepartmentGoal, CreatePriority, DepartmentGoal, PostPriorityUpdate, Priority,
+        PriorityUpdate,
+    },
 };
 
 /// Status display ordering for priority sorting: active first, terminal states last.
@@ -49,6 +52,38 @@ pub fn group_by_department_goal(
     }
 
     (goal_priorities, unassigned)
+}
+
+/// Completing a goal completes its open priorities, so an open priority under a completed goal
+/// contradicts it. Call after any write that can open a priority or move it to another goal.
+pub async fn reopen_goal_of(pool: &SqlitePool, priority: &Priority) -> Result<(), AppError> {
+    match priority.department_goal_id {
+        Some(goal_id) if !priority.is_done() => {
+            DepartmentGoal::reopen(pool, goal_id, priority.user_id).await
+        }
+        _ => Ok(()),
+    }
+}
+
+/// Posts a progress update on `priority` and moves its lifecycle status when the posted
+/// tracking status contradicts it (see `Priority::status_for_tracking`).
+pub async fn post_priority_update(
+    pool: &SqlitePool,
+    priority: &Priority,
+    input: &PostPriorityUpdate,
+    crypto: &UserCrypto,
+) -> Result<PriorityUpdate, AppError> {
+    let update = PriorityUpdate::create(pool, priority.id, priority.user_id, input, crypto).await?;
+    let moved_to = input
+        .tracking_status
+        .as_deref()
+        .and_then(|t| priority.status_for_tracking(t));
+    if let Some(status) = moved_to {
+        let moved =
+            Priority::set_status(pool, priority.id, priority.user_id, status, crypto).await?;
+        reopen_goal_of(pool, &moved).await?;
+    }
+    Ok(update)
 }
 
 /// Creates or updates department goals and priorities from parsed Lattice CSV rows.

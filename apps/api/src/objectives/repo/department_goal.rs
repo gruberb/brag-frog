@@ -119,6 +119,22 @@ impl DepartmentGoal {
         row.decrypt(crypto)
     }
 
+    /// Moves a completed goal back to `in_progress`. Any other status is left as it is.
+    pub async fn reopen(pool: &SqlitePool, id: i64, user_id: i64) -> Result<(), AppError> {
+        sqlx::query(
+            r#"
+            UPDATE department_goals SET status = 'in_progress'
+            WHERE id = ? AND status = 'completed'
+              AND phase_id IN (SELECT id FROM brag_phases WHERE user_id = ?)
+            "#,
+        )
+        .bind(id)
+        .bind(user_id)
+        .execute(pool)
+        .await?;
+        Ok(())
+    }
+
     /// Deletes a department goal. Nullifies department_goal_id on child priorities.
     pub async fn delete(pool: &SqlitePool, id: i64, user_id: i64) -> Result<(), AppError> {
         let mut tx = pool.begin().await?;

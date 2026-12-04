@@ -21,7 +21,10 @@ use crate::objectives::model::{
     CreateDepartmentGoal, CreatePriority, DepartmentGoal, PostPriorityUpdate, Priority,
     PriorityUpdate, UpdateDepartmentGoal, UpdatePriority,
 };
-use crate::objectives::service::{group_by_department_goal, import_lattice_rows, sort_priorities};
+use crate::objectives::service::{
+    group_by_department_goal, import_lattice_rows, post_priority_update, reopen_goal_of,
+    sort_priorities,
+};
 
 const PRIORITY_STATUSES: &[&str] = &["not_started", "active", "on_hold", "completed", "cancelled"];
 const GOAL_STATUSES: &[&str] = &["not_started", "in_progress", "on_hold", "completed"];
@@ -644,6 +647,7 @@ pub async fn create_priority(
 
     let priority =
         Priority::create(&state.db, cycle.id, auth.user_id, &input, &auth.crypto).await?;
+    reopen_goal_of(&state.db, &priority).await?;
     let dto = priority_response(&state, priority, &auth.crypto).await?;
     Ok((StatusCode::CREATED, Json(dto)))
 }
@@ -690,6 +694,7 @@ pub async fn update_priority(
     }
 
     let priority = Priority::update(&state.db, id, auth.user_id, &input, &auth.crypto).await?;
+    reopen_goal_of(&state.db, &priority).await?;
     Ok(Json(
         priority_response(&state, priority, &auth.crypto).await?,
     ))
@@ -722,14 +727,15 @@ pub async fn list_updates(
 }
 
 /// `POST /api/v1/priorities/{id}/updates`. Also syncs tracking status and the current
-/// measure value onto the priority (done by the repo).
+/// measure value onto the priority, and reopens or completes it when the tracking status
+/// contradicts its lifecycle status.
 pub async fn post_update(
     ApiAuth(auth): ApiAuth,
     State(state): State<AppState>,
     Path(id): Path<i64>,
     Json(req): Json<PostUpdateRequest>,
 ) -> Result<(StatusCode, Json<PriorityUpdateDto>), ApiError> {
-    require_priority(&state, auth.user_id, id, &auth.crypto).await?;
+    let priority = require_priority(&state, auth.user_id, id, &auth.crypto).await?;
     let input = PostPriorityUpdate {
         tracking_status: non_blank(req.tracking_status),
         measure_value: req.measure_value,
@@ -750,7 +756,7 @@ pub async fn post_update(
     {
         return Err(ApiError::invalid("an update needs at least one field"));
     }
-    let update = PriorityUpdate::create(&state.db, id, auth.user_id, &input, &auth.crypto).await?;
+    let update = post_priority_update(&state.db, &priority, &input, &auth.crypto).await?;
     Ok((StatusCode::CREATED, Json(update.into())))
 }
 

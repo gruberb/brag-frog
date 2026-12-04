@@ -218,6 +218,107 @@ async fn completing_a_goal_completes_its_priorities() {
 }
 
 #[tokio::test]
+async fn progress_update_reopens_a_done_priority_and_its_goal() {
+    let f = Fixture::new().await;
+    let goal_id = f
+        .send("POST", "/api/v1/goals", json!({"title": "G"}))
+        .await
+        .json()["id"]
+        .as_i64()
+        .unwrap();
+    let pid = f
+        .send(
+            "POST",
+            "/api/v1/priorities",
+            json!({"title": "P", "status": "active", "department_goal_id": goal_id}),
+        )
+        .await
+        .json()["id"]
+        .as_i64()
+        .unwrap();
+    f.send(
+        "PUT",
+        &format!("/api/v1/goals/{goal_id}"),
+        json!({"status": "completed"}),
+    )
+    .await;
+    let updates = format!("/api/v1/priorities/{pid}/updates");
+    let post = |tracking: &'static str| {
+        f.send(
+            "POST",
+            &updates,
+            json!({"tracking_status": tracking, "comment": "x"}),
+        )
+    };
+
+    assert_eq!(post("progressing").await.status, StatusCode::CREATED);
+    let body = f.get("/api/v1/priorities").await.json();
+    let (goal, prio) = (
+        &body["goals"][0]["goal"],
+        &body["goals"][0]["priorities"][0],
+    );
+    assert_eq!(goal["status"], "in_progress");
+    assert_eq!(prio["status"], "active");
+    assert_eq!(prio["tracking_status"], "progressing");
+    assert!(prio["completed_at"].is_null());
+    assert_eq!(body["counts"]["active"], 1);
+
+    // "complete" closes the priority again but leaves the goal open: other work may follow.
+    post("complete").await;
+    let body = f.get("/api/v1/priorities").await.json();
+    assert_eq!(body["goals"][0]["goal"]["status"], "in_progress");
+    assert_eq!(body["goals"][0]["priorities"][0]["status"], "completed");
+    assert!(body["goals"][0]["priorities"][0]["completed_at"].is_string());
+
+    // Tracking values without a lifecycle meaning leave the status alone.
+    post("no_update").await;
+    let body = f.get("/api/v1/priorities").await.json();
+    assert_eq!(body["goals"][0]["priorities"][0]["status"], "completed");
+}
+
+#[tokio::test]
+async fn completed_at_follows_status() {
+    let f = Fixture::new().await;
+    let goal_id = f
+        .send("POST", "/api/v1/goals", json!({"title": "G"}))
+        .await
+        .json()["id"]
+        .as_i64()
+        .unwrap();
+    let pid = f
+        .send(
+            "POST",
+            "/api/v1/priorities",
+            json!({"title": "P", "department_goal_id": goal_id}),
+        )
+        .await
+        .json()["id"]
+        .as_i64()
+        .unwrap();
+    let path = format!("/api/v1/priorities/{pid}");
+
+    let done = f
+        .send("PUT", &path, json!({"status": "completed"}))
+        .await
+        .json();
+    assert!(done["completed_at"].is_string());
+
+    f.send(
+        "PUT",
+        &format!("/api/v1/goals/{goal_id}"),
+        json!({"status": "completed"}),
+    )
+    .await;
+    let reopened = f
+        .send("PUT", &path, json!({"status": "active"}))
+        .await
+        .json();
+    assert!(reopened["completed_at"].is_null());
+    let body = f.get("/api/v1/priorities").await.json();
+    assert_eq!(body["goals"][0]["goal"]["status"], "in_progress");
+}
+
+#[tokio::test]
 async fn deleting_a_goal_unassigns_its_priorities() {
     let f = Fixture::new().await;
     let goal_id = f

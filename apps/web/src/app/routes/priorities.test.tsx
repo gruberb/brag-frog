@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/testing/mocks/server';
@@ -18,6 +18,37 @@ describe('Priorities', () => {
     await user.click(screen.getByRole('button', { name: /^Done/ }));
     expect(await screen.findByText('Quota alerts rollout')).toBeInTheDocument();
     expect(screen.queryByText('Reduce CI time by 30%')).not.toBeInTheDocument();
+  });
+
+  it('reopens a completed goal', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Priorities />, { route: '/priorities' });
+    const goal = await screen.findByRole('region', { name: 'Developer velocity' });
+    await user.click(within(goal).getByRole('button', { name: 'Complete goal' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Developer velocity' })).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole('button', { name: /^Done/ }));
+    await user.click(within(await screen.findByRole('region', { name: 'Developer velocity' })).getByRole('button', { name: 'Reopen goal' }));
+    await user.click(screen.getByRole('button', { name: /^Active/ }));
+    // The reopened goal shows under Active although its only priority stays completed.
+    const reopened = await screen.findByRole('region', { name: 'Developer velocity' });
+    expect(within(reopened).getByRole('button', { name: 'Complete goal' })).toBeInTheDocument();
+    expect(within(reopened).getByText('No priorities in this view')).toBeInTheDocument();
+  });
+
+  it('moves a done priority back to Active when an update reports progress', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Priorities />, { route: '/priorities?show=done' });
+    await user.click(await screen.findByText('Quota alerts rollout'));
+    const drawer = await screen.findByRole('dialog');
+    const form = within(drawer).getByRole('button', { name: 'Post update' }).closest('form')!;
+    await user.selectOptions(within(form).getByLabelText('Status'), 'progressing');
+    await user.type(within(drawer).getByRole('textbox', { name: 'Update' }), 'Picked back up');
+    await user.click(within(drawer).getByRole('button', { name: 'Post update' }));
+    await user.keyboard('{Escape}');
+
+    await user.click(screen.getByRole('button', { name: /^Active/ }));
+    expect(await within(screen.getByRole('region', { name: 'Platform reliability' })).findByText('Quota alerts rollout')).toBeInTheDocument();
   });
 
   it('shows the import result list', async () => {

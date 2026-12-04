@@ -405,6 +405,14 @@ export const handlers = [
     if (p) {
       if (b.tracking_status) p.tracking_status = b.tracking_status;
       if (b.measure_value != null) p.measure_current = b.measure_value;
+      // Mirrors Priority::status_for_tracking: progress reopens a done priority and its goal, "complete" closes it.
+      const done = p.status === 'completed' || p.status === 'cancelled';
+      if (b.tracking_status === 'complete' && p.status !== 'completed') Object.assign(p, { status: 'completed', completed_at: new Date().toISOString() });
+      if (done && ['on_track', 'progressing', 'off_track'].includes(b.tracking_status ?? '')) {
+        Object.assign(p, { status: 'active', completed_at: null });
+        const g = db.goals.find((x) => x.id === p.department_goal_id);
+        if (g?.status === 'completed') g.status = 'in_progress';
+      }
     }
     return HttpResponse.json(u, { status: 201 });
   }),

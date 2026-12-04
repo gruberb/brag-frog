@@ -187,7 +187,8 @@ impl Priority {
         row.decrypt(crypto)
     }
 
-    /// Updates a priority's fields.
+    /// Updates a priority's fields. `completed_at` follows `status`: kept or stamped with today
+    /// while completed, cleared otherwise, so a reopened priority does not show a stale date.
     pub async fn update(
         pool: &SqlitePool,
         id: i64,
@@ -205,7 +206,8 @@ impl Priority {
             r#"
             UPDATE priorities SET title = ?, status = ?, scope = ?,
                 impact_narrative = ?, department_goal_id = ?,
-                started_at = ?, completed_at = ?,
+                started_at = ?,
+                completed_at = CASE WHEN ? = 'completed' THEN COALESCE(?, date('now')) END,
                 priority_level = ?, measure_type = ?,
                 measure_start = ?, measure_target = ?, measure_current = ?,
                 description = ?, tracking_status = ?, due_date = ?, tier = ?
@@ -222,6 +224,7 @@ impl Priority {
         .bind(&enc_narrative)
         .bind(input.department_goal_id)
         .bind(&input.started_at)
+        .bind(status)
         .bind(&input.completed_at)
         .bind(&input.priority_level)
         .bind(&input.measure_type)
@@ -237,6 +240,31 @@ impl Priority {
         .fetch_one(pool)
         .await?;
 
+        row.decrypt(crypto)
+    }
+
+    /// Sets the lifecycle status, with the same `completed_at` rule as `update`.
+    pub async fn set_status(
+        pool: &SqlitePool,
+        id: i64,
+        user_id: i64,
+        status: &str,
+        crypto: &UserCrypto,
+    ) -> Result<Self, AppError> {
+        let q = format!(
+            r#"
+            UPDATE priorities SET status = ?1,
+                completed_at = CASE WHEN ?1 = 'completed' THEN COALESCE(completed_at, date('now')) END
+            WHERE id = ?2 AND phase_id IN (SELECT id FROM brag_phases WHERE user_id = ?3)
+            RETURNING {SELECT_COLS}
+            "#
+        );
+        let row = sqlx::query_as::<_, PriorityRow>(&q)
+            .bind(status)
+            .bind(id)
+            .bind(user_id)
+            .fetch_one(pool)
+            .await?;
         row.decrypt(crypto)
     }
 

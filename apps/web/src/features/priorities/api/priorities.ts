@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
-import type { CreatePriorityRequest, Goal, ImportResult, PrioritiesResponse, Priority, PriorityUpdate, PostUpdateRequest, UpdatePriorityRequest } from '@/types/api/models';
+import type { CreatePriorityRequest, Goal, ImportResult, PrioritiesResponse, Priority, PriorityUpdate, PostUpdateRequest, UpdateGoalRequest, UpdatePriorityRequest } from '@/types/api/models';
 
 // Same key shape as hooks/use-priority-options, so pickers elsewhere share this cache entry.
 export const priorityKeys = { all: ['priorities'] as const, list: (cycleId: number | null | undefined) => ['priorities', cycleId] as const, updates: (id: number) => ['priority-updates', id] as const };
@@ -64,19 +64,15 @@ export function useCreateGoal() {
   return useMutation({ mutationFn: (input: { title: string; cycle_id: number }) => api<Goal>('/goals', { method: 'POST', body: input }), onSuccess: refresh });
 }
 
+/** Patches a goal. Completing it also completes its open priorities (server side). */
 export function useUpdateGoal() {
   const refresh = useRefresh();
-  return useMutation({ mutationFn: ({ id, title }: { id: number; title: string }) => api<Goal>(`/goals/${id}`, { method: 'PUT', body: { title } }), onSuccess: refresh });
+  return useMutation({ mutationFn: ({ id, ...patch }: UpdateGoalRequest & { id: number }) => api<Goal>(`/goals/${id}`, { method: 'PUT', body: patch }), onSuccess: refresh });
 }
 
 export function useDeleteGoal() {
   const refresh = useRefresh();
   return useMutation({ mutationFn: (id: number) => api<void>(`/goals/${id}`, { method: 'DELETE' }), onSuccess: refresh });
-}
-
-export function useCompleteGoal() {
-  const refresh = useRefresh();
-  return useMutation({ mutationFn: (id: number) => api<Goal>(`/goals/${id}`, { method: 'PUT', body: { status: 'completed' } }), onSuccess: refresh });
 }
 
 export function useImportLattice() {
