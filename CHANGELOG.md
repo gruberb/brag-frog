@@ -2,7 +2,7 @@
 
 All notable changes to Brag Frog will be documented in this file.
 
-## [Unreleased]
+## [6.8.0] - 2026-12-09
 
 ### Added
 - Review: optional `[[values]]` in `review_sections.toml` (name, statement, practices). When set, self-review drafts get them as an "Organization values" block, and the Career level drawer on the Review page lists them.
