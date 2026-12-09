@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useEntries, useEntryFacets } from '@/features/entries/api/entries';
 import { BulkBar } from '@/features/entries/components/BulkBar';
@@ -18,6 +18,7 @@ export function Component() {
   const query = useEntries(cycle?.id ?? null, filters);
   const facets = useEntryFacets(cycle?.id ?? null);
   const { goals, priorities } = usePriorityOptions(cycle?.id);
+  const priorityNames = useMemo(() => Object.fromEntries(priorities.map((p) => [p.value, p.label])), [priorities]);
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [composer, setComposer] = useState(false);
@@ -47,7 +48,7 @@ export function Component() {
         onToggleSelect={() => (selectMode ? exitSelect() : setSelectMode(true))}
         onLogEntry={() => setComposer(true)}
       >
-        <EntryStream query={query} onOpen={setOpen} selectMode={selectMode} selected={selected} onToggle={toggle} />
+        <EntryStream query={query} onOpen={setOpen} selectMode={selectMode} selected={selected} onToggle={toggle} priorityNames={priorityNames} />
         {selectMode && <BulkBar ids={[...selected]} priorities={priorities} onDone={exitSelect} />}
       </LogbookPage>
       <EntryDrawer entryId={openId} onClose={() => setOpen(null)} />

@@ -19,9 +19,11 @@ type Props = {
   selected?: ReadonlySet<number>;
   onToggle?: (id: number) => void;
   emptyHint?: React.ReactNode;
+  /** Priority titles by id, so each row can show its priority. */
+  priorityNames?: Readonly<Record<string, string>>;
 };
 
-export function EntryStream({ query, onOpen, selectMode, selected, onToggle, emptyHint }: Props) {
+export function EntryStream({ query, onOpen, selectMode, selected, onToggle, emptyHint, priorityNames }: Props) {
   const entries = useMemo(() => query.data?.pages.flatMap((p) => p.items) ?? [], [query.data]);
   const items = useMemo(() => groupByDay(entries), [entries]);
   const sentinel = useRef<HTMLDivElement>(null);
@@ -47,7 +49,7 @@ export function EntryStream({ query, onOpen, selectMode, selected, onToggle, emp
         <span className="count">{it.count}</span>
       </div>
     ) : (
-      <EntryRow key={it.key} entry={it.entry} onOpen={onOpen} selectMode={selectMode} selected={selected?.has(it.entry.id)} onToggle={onToggle} />
+      <EntryRow key={it.key} entry={it.entry} onOpen={onOpen} selectMode={selectMode} selected={selected?.has(it.entry.id)} onToggle={onToggle} priority={it.entry.priority_id == null ? undefined : priorityNames?.[it.entry.priority_id]} />
     );
 
   return (

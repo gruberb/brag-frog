@@ -16,10 +16,12 @@ type Props = {
   selected?: boolean;
   onToggle?: (id: number) => void;
   trailing?: React.ReactNode;
+  /** Title of the entry's priority; omitted for unassigned entries. */
+  priority?: string;
 };
 
-/** One quiet line per entry: icon, title, type, date and link. Everything else lives in the drawer. */
-export const EntryRow = memo(function EntryRow({ entry, onOpen, selectMode, selected, onToggle, trailing }: Props) {
+/** One quiet line per entry: icon, title, type and priority, date and link. Everything else lives in the drawer. */
+export const EntryRow = memo(function EntryRow({ entry, onOpen, selectMode, selected, onToggle, trailing, priority }: Props) {
   const handle = () => (selectMode ? onToggle?.(entry.id) : onOpen(entry.id));
   return (
     <div className={`entry ${selected ? 'sel' : ''}`} role="button" tabIndex={0} onClick={handle} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), handle())}>
@@ -27,7 +29,7 @@ export const EntryRow = memo(function EntryRow({ entry, onOpen, selectMode, sele
       <SourceIcon source={entry.source} />
       <div className="grow">
         <b className="clamp" style={{ display: 'block' }}>{entry.title}</b>
-        <div className="small muted meta">{humanize(entry.entry_type)}</div>
+        <div className="small muted meta">{humanize(entry.entry_type)}{priority && <> · <span title="Priority">{priority}</span></>}</div>
       </div>
       {trailing}
       <span className="date-ext">

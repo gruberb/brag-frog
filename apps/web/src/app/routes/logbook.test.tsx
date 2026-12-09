@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/testing/mocks/server';
@@ -19,6 +19,15 @@ describe('Logbook', () => {
     expect(await screen.findByText('Merged runner autoscaling')).toBeInTheDocument();
     expect(screen.getByText(/90 of 90 entries/)).toBeInTheDocument();
     expect(screen.getAllByText('Today')[0]).toBeInTheDocument();
+  });
+
+  it("shows each entry's priority in its row, and nothing for unassigned entries", async () => {
+    renderWithProviders(<Logbook />, { route: '/logbook' });
+    const row = (title: string) => screen.getByText(title).closest('.entry') as HTMLElement;
+    await screen.findByText('Merged runner autoscaling');
+    await waitFor(() => expect(within(row('Merged runner autoscaling')).getByTitle('Priority')).toHaveTextContent('Reduce CI time by 30%'));
+    expect(within(row('Add cache warmup job')).getByTitle('Priority')).toHaveTextContent('Ship workspace API v2');
+    expect(within(row('Reviewed D281944 Refactor storage layer')).queryByTitle('Priority')).not.toBeInTheDocument();
   });
 
   it('offers only categories that have entries, including Tickets and Other', async () => {

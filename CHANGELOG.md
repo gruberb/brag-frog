@@ -2,6 +2,11 @@
 
 All notable changes to Brag Frog will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- Logbook: each entry row shows its priority after the entry type ("pr review requested · Ship workspace API v2"). Unassigned entries show only the type.
+
 ## [6.8.0] - 2026-12-09
 
 ### Added
