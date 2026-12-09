@@ -75,9 +75,9 @@ src/
     prompts.rs          # Self-review, meeting prep and report prompt builders
 config/
   clg_levels.toml       # Career levels (IC ladder)
-  review_sections.toml  # Self-review sections + AI prompts
+  review_sections.toml  # Self-review sections, AI prompts, optional organization values
   services.toml         # Service URLs, default orgs, allowed_* sync filters
-migrations/             # 001_initial.sql ... 025_reports.sql
+migrations/             # 001_initial.sql ... 026_review_notes.sql
 tests/integration/      # api_*_tests.rs (HTTP), db_tests.rs, sync_tests.rs, common.rs
 ```
 
@@ -93,7 +93,7 @@ All handlers live in `src/api/`. They are thin: they call the repo and service c
 | Entries | `GET/POST /entries`, `GET /entries/facets`, `POST /entries/bulk`, `GET/PUT/DELETE /entries/{id}`, `POST /entries/{id}/classify`, `POST /entries/{id}/exclude`, `GET /meta/entry-types` |
 | Today | `GET /today`, `GET/PUT /meetings/{entry_id}/prep`, `POST /meetings/{entry_id}/prep/draft` |
 | Priorities | `GET/POST /priorities`, `POST /priorities/import`, `PUT/DELETE /priorities/{id}`, `GET/POST /priorities/{id}/updates`, `POST /goals`, `PUT/DELETE /goals/{id}` |
-| Review | `GET /cycles/{id}/review`, `PUT /cycles/{id}/review/{slug}`, `POST /cycles/{id}/review/{slug}/draft` |
+| Review | `GET /cycles/{id}/review`, `PUT /cycles/{id}/review/{slug}`, `PUT /cycles/{id}/review/{slug}/notes`, `POST /cycles/{id}/review/{slug}/draft` |
 | Reports | `GET/POST /reports`, `GET/DELETE /reports/{id}` |
 | Other | `GET /config`, `GET /trends`, `GET/POST` settings under `/settings/profile` and `/settings/people` |
 | Integrations | `GET /integrations`, `PUT/DELETE /integrations/{service}`, `POST /integrations/{service}/test`, `DELETE /integrations/{service}/excluded/{id}`, `POST /sync`, `GET /sync/status`, `POST /sync/{service}` |
@@ -156,7 +156,7 @@ These use separate flows (`/auth/connect/google_drive`, `/auth/connect/google_ca
 Migrations are numbered SQL files in `apps/api/migrations/`.
 
 - `001_initial.sql`: full schema baseline. **Never modify this file.** Runs once when `users` table doesn't exist.
-- `002` to `025` are incremental (latest: `025_reports.sql`).
+- `002` to `026` are incremental (latest: `026_review_notes.sql`).
 
 Incremental migrations (002+) are tracked in a `_migrations` table. The system is in `apps/api/src/db/mod.rs`. Data migrations that need encryption run afterwards in `run_post_migrations`:
 
@@ -249,7 +249,7 @@ Three TOML config files are loaded at startup into `OnceLock` statics (the forme
 | File | Module | Purpose |
 |------|--------|---------|
 | `clg_levels.toml` | `identity/clg.rs` | Career levels (IC ladder), shown in the Review view |
-| `review_sections.toml` | `review/model/summary.rs` | Self-review sections + AI prompts |
+| `review_sections.toml` | `review/model/summary.rs` | Self-review sections, AI prompts, optional organization values |
 | `services.toml` | `integrations/services_config.rs` | Service URLs, placeholders, allowed_* filters |
 
 **Overlay:** `app::config_path` checks `{BRAGFROG_CUSTOM_DIR}/{file}` first and falls back to `{BRAGFROG_CONFIG_DIR}/{file}`. The custom directory is gitignored. Only `tokens.css` from it is ever served over HTTP (`/custom/tokens.css`), because the TOML files contain AI prompts. `GET /api/v1/config` exposes the parts the web app needs.
@@ -266,7 +266,9 @@ There is no global AI client. Each user configures their own Anthropic API key v
 
 1. **Cycle context**: entry statistics, department goals with priorities, entries grouped by priority, unlinked entries
 2. **Career level context** (optional): current level expectations, and if targeting promotion, next-level expectations
-3. **Section instruction**: loaded from `review_sections.toml`, with optional promotion addendum
+   followed by the organization values (optional, `[[values]]` in `review_sections.toml`)
+3. **The engineer's notes** (optional): saved per section in `review_notes`, or sent with the draft request. The draft builds on them first and uses the logbook as support
+4. **Section instruction**: loaded from `review_sections.toml`, with optional promotion addendum
 
 The same module builds the meeting prep prompt (`POST /meetings/{entry_id}/prep/draft`) and the report narrative prompt (`build_report_prompt`, used when creating a report).
 

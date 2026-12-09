@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { db } from '@/testing/mocks/db';
@@ -52,6 +52,16 @@ describe('Review', () => {
     expect(within(drawer).getByText('Set direction across teams.')).toBeInTheDocument();
   });
 
+  it('lists the configured organization values next to the career level', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(ui, { route: '/review/2' });
+    await user.click(await screen.findByRole('button', { name: 'Career level' }));
+    const drawer = await screen.findByRole('dialog', { name: 'Senior Engineer (IC5)' });
+    expect(within(drawer).getByRole('heading', { name: 'Values' })).toBeInTheDocument();
+    expect(within(drawer).getByText('Own the outcome')).toBeInTheDocument();
+    expect(within(drawer).getByText('We close the loop with stakeholders.')).toBeInTheDocument();
+  });
+
   it('opens the evidence drawer closed-by-default and lists entries with Insert', async () => {
     const user = userEvent.setup();
     renderWithProviders(ui, { route: '/review/2' });
@@ -60,6 +70,23 @@ describe('Review', () => {
     const drawer = await screen.findByRole('dialog', { name: 'Add evidence' });
     await within(drawer).findByText('Merged runner autoscaling');
     expect(within(drawer).getAllByRole('button', { name: /^Insert/ }).length).toBeGreaterThan(0);
+  }, 15000);
+
+  it('saves section notes on blur and drafts from what is typed', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(ui, { route: '/review/2/looking_ahead' });
+    const notes = await screen.findByRole('textbox', { name: /Your notes/ });
+    await user.type(notes, 'Lead the sync redesign');
+    // Blur without tabbing: the next focusable element is the rich editor, which jsdom cannot lay out.
+    fireEvent.blur(notes);
+    expect(await screen.findByText(/Saved/)).toBeInTheDocument();
+    expect(db.notes['2:looking_ahead']).toBe('Lead the sync redesign');
+
+    // Text typed after the last save still reaches the draft.
+    await user.type(notes, ' next year');
+    await user.click(screen.getByRole('button', { name: 'Draft with AI' }));
+    await user.click(await screen.findByRole('button', { name: 'Generate draft' }));
+    await vi.waitFor(() => expect(db.lastDraft).toMatchObject({ notes: 'Lead the sync redesign next year' }));
   }, 15000);
 
   it('is read-only for a past cycle and disables drafting', async () => {

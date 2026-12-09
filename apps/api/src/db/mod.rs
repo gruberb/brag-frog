@@ -162,6 +162,10 @@ const INCREMENTAL_MIGRATIONS: &[(&str, &str)] = &[
         "025_reports",
         include_str!("../../migrations/025_reports.sql"),
     ),
+    (
+        "026_review_notes",
+        include_str!("../../migrations/026_review_notes.sql"),
+    ),
 ];
 
 /// Applies migrations beyond 001 that haven't been run yet.

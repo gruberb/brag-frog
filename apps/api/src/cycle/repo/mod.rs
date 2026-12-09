@@ -175,6 +175,12 @@ impl BragPhase {
             .execute(&mut *tx)
             .await?;
 
+        // Delete review notes
+        sqlx::query("DELETE FROM review_notes WHERE phase_id = ?")
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+
         // Delete saved reports
         sqlx::query("DELETE FROM reports WHERE phase_id = ?")
             .bind(id)

@@ -135,7 +135,7 @@ function createDb() {
   const sync = { running: false, since: 0 };
   const w = startOfISOWeek(new Date());
   return {
-    cycles, entries, goals, priorities, updates, reviews, preps, reports, integrations, people, profile, archive, sync, nextId: 5000,
+    cycles, entries, goals, priorities, updates, reviews, notes: {} as Record<string, string>, lastDraft: null as Record<string, unknown> | null, preps, reports, integrations, people, profile, archive, sync, nextId: 5000,
     week: { id: 1, iso_week: getISOWeek(new Date()), year: getISOWeekYear(new Date()), start_date: format(w, 'yyyy-MM-dd'), end_date: format(addDays(w, 6), 'yyyy-MM-dd') },
     hasAi: true,
     sections,
@@ -145,4 +145,4 @@ function createDb() {
 export let db = createDb();
 export const resetDb = () => { db = createDb(); };
 
-export const sectionFor = (cycleId: number, s: ReviewSectionConfig): ReviewSectionDto => ({ template: '1. Example headline\n\n**Status:** done', ...s, ...(db.reviews[`${cycleId}:${s.slug}`] ?? { content: null, content_format: 'blocknote', generated_at: null }) });
+export const sectionFor = (cycleId: number, s: ReviewSectionConfig): ReviewSectionDto => ({ template: '1. Example headline\n\n**Status:** done', ...s, ...(db.reviews[`${cycleId}:${s.slug}`] ?? { content: null, content_format: 'blocknote', generated_at: null }), notes: db.notes[`${cycleId}:${s.slug}`] ?? null });

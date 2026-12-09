@@ -2,6 +2,16 @@
 
 All notable changes to Brag Frog will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- Review: optional `[[values]]` in `review_sections.toml` (name, statement, practices). When set, self-review drafts get them as an "Organization values" block, and the Career level drawer on the Review page lists them.
+- Review: a "Your notes" field per section for goals, key points or rough paragraphs. Notes are saved encrypted (`review_notes`, migration `026`), and "Draft with AI" builds the answer from them first, then adds logbook evidence. `PUT /api/v1/cycles/{id}/review/{slug}/notes` saves them; the draft request takes optional `notes` for unsaved text.
+- Review: a default "Looking ahead" section (optional answer) for what to build on, what to develop and what support would help.
+
+### Changed
+- Review: the default `review_sections.toml` is generic. The impact outline is now "What I did and the difference it made", "How I approached it" and "What I learned"; the development focus moved to "Looking ahead". Deployments that mirror a specific review form keep it in `custom/review_sections.toml`.
+
 ## [6.7.2] - 2026-12-04
 
 ### Added

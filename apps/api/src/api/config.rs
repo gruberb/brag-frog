@@ -13,7 +13,7 @@ use crate::identity::clg;
 use crate::identity::model::User;
 use crate::integrations::catalog::{service_display_name, service_note, service_token_url};
 use crate::integrations::model::SERVICES;
-use crate::review::model::{ReviewSection, review_config};
+use crate::review::model::{OrgValue, ReviewSection, review_config};
 
 #[derive(Serialize, TS)]
 #[ts(export)]
@@ -47,6 +47,25 @@ impl From<&ReviewSection> for ReviewSectionConfig {
             form_placeholder: s.form_placeholder.clone(),
             focus_priorities: s.focus_priorities,
             focus_priority_help: s.focus_priority_help.clone(),
+        }
+    }
+}
+
+/// An organization value, shown next to the career level while writing the review.
+#[derive(Serialize, TS)]
+#[ts(export)]
+pub struct OrgValueConfig {
+    pub name: String,
+    pub statement: String,
+    pub practices: Vec<String>,
+}
+
+impl From<&OrgValue> for OrgValueConfig {
+    fn from(v: &OrgValue) -> Self {
+        Self {
+            name: v.name.clone(),
+            statement: v.statement.clone(),
+            practices: v.practices.clone(),
         }
     }
 }
@@ -126,6 +145,7 @@ pub struct ConfigResponse {
     pub instance_name: Option<String>,
     pub review_platform: String,
     pub review_sections: Vec<ReviewSectionConfig>,
+    pub values: Vec<OrgValueConfig>,
     pub services: Vec<ServiceMeta>,
     pub clg_levels: Vec<ClgLevelConfig>,
 }
@@ -145,6 +165,7 @@ pub async fn get_config(
         instance_name: state.config.instance_name.clone(),
         review_platform: review.review_platform.clone(),
         review_sections: review.sections.iter().map(Into::into).collect(),
+        values: review.values.iter().map(Into::into).collect(),
         services: SERVICES
             .iter()
             .map(|&s| ServiceMeta {

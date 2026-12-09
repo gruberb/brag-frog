@@ -8,4 +8,9 @@ goal_ids?: Array<number>,
 /**
  * Restrict the evidence to these entries. Omitted or empty means the whole cycle.
  */
-entry_ids?: Array<number>, };
+entry_ids?: Array<number>, 
+/**
+ * Notes to draft from in place of the saved ones, so text typed just before drafting is
+ * used even if its save has not landed yet. Not stored; omitted means the saved notes.
+ */
+notes?: string, };

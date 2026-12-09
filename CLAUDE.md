@@ -56,7 +56,7 @@ website/         landing page (separate from the app)
 
 ### Database
 - SQLite WAL mode, foreign keys enabled, max 5 connections
-- Migrations: `001_initial.sql` (full schema) + incremental migrations tracked in `_migrations`. Latest: `025_reports.sql`.
+- Migrations: `001_initial.sql` (full schema) + incremental migrations tracked in `_migrations`. Latest: `026_review_notes.sql`.
 - New migrations: add the SQL file to `apps/api/migrations/`, register it in `INCREMENTAL_MIGRATIONS` in `apps/api/src/db/mod.rs`
 - All dates: `TEXT` in `YYYY-MM-DD` format. Dedup: `UNIQUE(source, source_id)` + upsert
 - Runtime SQL only (`query`/`query_as`), not `query!`: SQL errors surface at runtime

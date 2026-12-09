@@ -104,6 +104,10 @@ pub fn router() -> Router<AppState> {
             put(review::save_section),
         )
         .route(
+            "/api/v1/cycles/{id}/review/{slug}/notes",
+            put(review::save_notes),
+        )
+        .route(
             "/api/v1/cycles/{id}/review/{slug}/draft",
             post(review::draft_section),
         )

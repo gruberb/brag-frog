@@ -122,7 +122,7 @@ pub async fn my_endpoint(
 
 ### Adding a New Migration
 
-1. Create `apps/api/migrations/NNN_description.sql` (next number after `025_reports.sql`) with plain SQL statements
+1. Create `apps/api/migrations/NNN_description.sql` (next number after `026_review_notes.sql`) with plain SQL statements
 2. Register it in the `INCREMENTAL_MIGRATIONS` array in `apps/api/src/db/mod.rs` (`(id, include_str!(...))`)
 3. **Never modify existing migration files**, especially `001_initial.sql`
 4. Integration tests pick up new migrations automatically

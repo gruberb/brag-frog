@@ -8,4 +8,9 @@ content: string | null,
 /**
  * Format of `content`; `blocknote` for a section that has no content yet.
  */
-content_format: string, generated_at: string | null, };
+content_format: string, generated_at: string | null, 
+/**
+ * The engineer's own notes for this section (goals, key points, rough paragraphs).
+ * AI drafts build on them. `null` when there are none.
+ */
+notes: string | null, };

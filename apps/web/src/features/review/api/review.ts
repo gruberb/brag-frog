@@ -21,5 +21,17 @@ export function useSaveSection(cycleId: number) {
   });
 }
 
+export function useSaveNotes(cycleId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ slug, notes }: { slug: string; notes: string }) =>
+      api<ReviewSection>(`/cycles/${cycleId}/review/${slug}/notes`, { method: 'PUT', body: { notes } }),
+    // Only the notes change; keep the cached section text, which the editor may be ahead of.
+    onSuccess: (saved) =>
+      qc.setQueryData<ReviewResponse>(reviewKeys.review(cycleId), (old) => old && { ...old, sections: old.sections.map((s) => (s.slug === saved.slug ? { ...s, notes: saved.notes } : s)) }),
+  });
+}
+
+/** `notes` is what the notes field holds right now, so a draft never waits for the notes save. */
 export const useDraftSection = (cycleId: number) =>
-  useMutation({ mutationFn: ({ slug, goal_ids }: { slug: string; goal_ids: number[] }) => api<{ markdown: string }>(`/cycles/${cycleId}/review/${slug}/draft`, { method: 'POST', body: { goal_ids } }) });
+  useMutation({ mutationFn: ({ slug, goal_ids, notes }: { slug: string; goal_ids: number[]; notes: string }) => api<{ markdown: string }>(`/cycles/${cycleId}/review/${slug}/draft`, { method: 'POST', body: { goal_ids, notes } }) });

@@ -49,6 +49,7 @@ export type { NameCount } from './NameCount';
 export type { WeekBucket } from './WeekBucket';
 export type { ConfigResponse as AppConfig } from './ConfigResponse';
 export type { ClgLevelConfig as ClgLevel } from './ClgLevelConfig';
+export type { OrgValueConfig as OrgValue } from './OrgValueConfig';
 export type { ServiceMeta } from './ServiceMeta';
 export type { ConfigField } from './ConfigField';
 export type { IntegrationDto as Integration } from './IntegrationDto';

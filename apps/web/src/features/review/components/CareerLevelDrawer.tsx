@@ -4,7 +4,7 @@ import { Drawer } from '@/components/ui/Drawer';
 import { paths } from '@/config/paths';
 import { useConfig } from '@/hooks/use-config';
 import { useSession } from '@/stores/session';
-import type { ClgLevel } from '@/types/api/models';
+import type { ClgLevel, OrgValue } from '@/types/api/models';
 import { humanize } from '@/utils/entries';
 
 type Group = 'problems' | 'people';
@@ -33,11 +33,32 @@ const Defs = ({ title, group, level, next }: { title: string; group: Group; leve
   );
 };
 
+/** The deployment's organization values, next to the level, since review answers are asked to reflect both. */
+const Values = ({ values }: { values: OrgValue[] }) => (
+  <div>
+    <h3>Values</h3>
+    <dl style={{ margin: '8px 0 0' }}>
+      {values.map((v) => (
+        <div key={v.name} style={{ marginBottom: 8 }}>
+          <dt><b>{v.name}</b></dt>
+          <dd style={{ margin: 0 }}>{v.statement}</dd>
+          {v.practices.length > 0 && (
+            <dd style={{ margin: '4px 0 0' }}>
+              <ul className="small" style={{ margin: 0, paddingLeft: 20 }}>{v.practices.map((p) => <li key={p}>{p}</li>)}</ul>
+            </dd>
+          )}
+        </div>
+      ))}
+    </dl>
+  </div>
+);
+
 /** Replaces the old level guide page. */
 export function CareerLevelDrawer({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const { user } = useSession();
   const cfg = useConfig();
   const levels = cfg.data?.clg_levels ?? [];
+  const values = cfg.data?.values ?? [];
   const idx = levels.findIndex((l) => l.id === user.role);
   const level = idx >= 0 ? levels[idx] : undefined;
   // Levels arrive in ladder order (the same order the server's `get_next_level` uses).
@@ -60,6 +81,7 @@ export function CareerLevelDrawer({ open, onOpenChange }: { open: boolean; onOpe
       ) : (
         <p>Set your career level in <Link className="link" to={paths.settings('profile')}>Settings</Link> to see its expectations here.</p>
       )}
+      {values.length > 0 && <Values values={values} />}
     </Drawer>
   );
 }

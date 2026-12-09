@@ -22,10 +22,14 @@ use crate::archive;
 use crate::cycle::model::Week;
 use crate::identity::model::User;
 use crate::objectives::model::{DepartmentGoal, Priority};
-use crate::review::model::{ReviewSection, Summary, get_section, review_config};
+use crate::review::model::{ReviewNote, ReviewSection, Summary, get_section, review_config};
 use crate::worklog::model::BragEntry;
 
 const CONTENT_FORMATS: &[&str] = &["markdown", "blocknote"];
+
+/// Notes are a few short paragraphs. The cap keeps one request from bloating the stored row
+/// and every later draft prompt.
+const MAX_NOTES_CHARS: usize = 20_000;
 
 #[derive(Serialize, TS)]
 #[ts(export)]
@@ -48,10 +52,13 @@ pub struct ReviewSectionDto {
     /// Format of `content`; `blocknote` for a section that has no content yet.
     pub content_format: String,
     pub generated_at: Option<String>,
+    /// The engineer's own notes for this section (goals, key points, rough paragraphs).
+    /// AI drafts build on them. `null` when there are none.
+    pub notes: Option<String>,
 }
 
 impl ReviewSectionDto {
-    fn new(config: &ReviewSection, saved: Option<&Summary>) -> Self {
+    fn new(config: &ReviewSection, saved: Option<&Summary>, notes: Option<String>) -> Self {
         Self {
             slug: config.slug.clone(),
             title: config.title.clone(),
@@ -70,6 +77,7 @@ impl ReviewSectionDto {
             content_format: saved
                 .map_or_else(|| "blocknote".to_string(), |s| s.content_format.clone()),
             generated_at: saved.map(|s| s.generated_at.clone()),
+            notes,
         }
     }
 }
@@ -91,6 +99,13 @@ pub struct SaveSectionRequest {
 
 #[derive(Deserialize, TS)]
 #[ts(export)]
+pub struct SaveNotesRequest {
+    /// Blank text deletes the notes.
+    pub notes: String,
+}
+
+#[derive(Deserialize, TS)]
+#[ts(export)]
 pub struct DraftRequest {
     /// Department goals to emphasise. Unknown ids are ignored.
     #[serde(default)]
@@ -100,6 +115,11 @@ pub struct DraftRequest {
     #[serde(default)]
     #[ts(optional)]
     pub entry_ids: Option<Vec<i64>>,
+    /// Notes to draft from in place of the saved ones, so text typed just before drafting is
+    /// used even if its save has not landed yet. Not stored; omitted means the saved notes.
+    #[serde(default)]
+    #[ts(optional)]
+    pub notes: Option<String>,
 }
 
 #[derive(Serialize, TS)]
@@ -129,10 +149,20 @@ pub async fn load_review(
     cycle_id: i64,
 ) -> Result<ReviewResponse, ApiError> {
     let saved = Summary::list_for_phase(&state.db, cycle_id, crypto).await?;
+    let notes = ReviewNote::list_for_phase(&state.db, cycle_id, crypto).await?;
     let sections = review_config()
         .sections
         .iter()
-        .map(|cfg| ReviewSectionDto::new(cfg, saved.iter().find(|s| s.section == cfg.slug)))
+        .map(|cfg| {
+            ReviewSectionDto::new(
+                cfg,
+                saved.iter().find(|s| s.section == cfg.slug),
+                notes
+                    .iter()
+                    .find(|n| n.section == cfg.slug)
+                    .map(|n| n.notes.clone()),
+            )
+        })
         .collect();
     Ok(ReviewResponse {
         cycle_id,
@@ -167,7 +197,35 @@ pub async fn save_section(
         &auth.crypto,
     )
     .await?;
-    Ok(Json(ReviewSectionDto::new(config, Some(&saved))))
+    let notes = ReviewNote::find(&state.db, cycle.id, &slug, &auth.crypto).await?;
+    Ok(Json(ReviewSectionDto::new(config, Some(&saved), notes)))
+}
+
+fn validate_notes(notes: &str) -> Result<(), ApiError> {
+    if notes.chars().count() > MAX_NOTES_CHARS {
+        return Err(ApiError::invalid(format!(
+            "notes must be at most {MAX_NOTES_CHARS} characters"
+        )));
+    }
+    Ok(())
+}
+
+/// `PUT /api/v1/cycles/{id}/review/{slug}/notes`: replaces the section's notes; blank deletes.
+pub async fn save_notes(
+    ApiAuth(auth): ApiAuth,
+    State(state): State<AppState>,
+    Path((cycle_id, slug)): Path<(i64, String)>,
+    Json(req): Json<SaveNotesRequest>,
+) -> ApiResult<ReviewSectionDto> {
+    let cycle = owned_cycle(&state, auth.user_id, cycle_id).await?;
+    let config = section_config(&slug)?;
+    validate_notes(&req.notes)?;
+    let notes = ReviewNote::save(&state.db, cycle.id, &slug, &req.notes, &auth.crypto).await?;
+    let saved = Summary::list_for_phase(&state.db, cycle.id, &auth.crypto)
+        .await?
+        .into_iter()
+        .find(|s| s.section == slug);
+    Ok(Json(ReviewSectionDto::new(config, saved.as_ref(), notes)))
 }
 
 /// `POST /api/v1/cycles/{id}/review/{slug}/draft`: generates text and returns it without
@@ -180,6 +238,13 @@ pub async fn draft_section(
 ) -> ApiResult<DraftResponse> {
     let cycle = owned_cycle(&state, auth.user_id, cycle_id).await?;
     section_config(&slug)?;
+    let notes = match req.notes {
+        Some(n) => {
+            validate_notes(&n)?;
+            Some(n)
+        }
+        None => ReviewNote::find(&state.db, cycle.id, &slug, &auth.crypto).await?,
+    };
     let ai = get_ai_client(&state, auth.user_id).await?;
 
     let mut entries = BragEntry::list_for_phase(&state.db, cycle.id, &auth.crypto).await?;
@@ -226,6 +291,7 @@ pub async fn draft_section(
         &examples,
         &example_entry_ids,
         &focus,
+        notes.as_deref(),
         &cycle.name,
         clg_level,
         user.wants_promotion,

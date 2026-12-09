@@ -607,6 +607,83 @@ async fn review_section_rejects_bad_input() {
 }
 
 #[tokio::test]
+async fn review_notes_round_trip_encrypted_and_blank_deletes() {
+    let f = Fixture::new().await;
+    let path = format!("/api/v1/cycles/{}/review/{SECTION}/notes", f.cycle_id);
+    let section = |body: &Value| {
+        body["sections"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["slug"] == SECTION)
+            .unwrap()
+            .clone()
+    };
+    let review = format!("/api/v1/cycles/{}/review", f.cycle_id);
+    assert!(section(&f.get(&review).await.json())["notes"].is_null());
+
+    let saved = f
+        .send("PUT", &path, json!({"notes": "Lead the sync redesign."}))
+        .await;
+    assert_eq!(saved.status, StatusCode::OK);
+    assert_eq!(saved.json()["notes"], "Lead the sync redesign.");
+    // Notes are independent of the section text: saving the text keeps them.
+    f.send(
+        "PUT",
+        &format!("/api/v1/cycles/{}/review/{SECTION}", f.cycle_id),
+        json!({"content": "# Text", "content_format": "markdown"}),
+    )
+    .await;
+    let s = section(&f.get(&review).await.json());
+    assert_eq!(s["notes"], "Lead the sync redesign.");
+    assert_eq!(s["content"], "# Text");
+
+    let raw: Vec<u8> = sqlx::query_scalar("SELECT notes FROM review_notes WHERE phase_id = ?")
+        .bind(f.cycle_id)
+        .fetch_one(&f.app.pool)
+        .await
+        .unwrap();
+    assert!(!String::from_utf8_lossy(&raw).contains("sync redesign"));
+
+    let cleared = f.send("PUT", &path, json!({"notes": "  "})).await;
+    assert!(cleared.json()["notes"].is_null());
+    let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM review_notes")
+        .fetch_one(&f.app.pool)
+        .await
+        .unwrap();
+    assert_eq!(rows, 0);
+}
+
+#[tokio::test]
+async fn review_notes_reject_oversized_text_and_unknown_sections() {
+    let f = Fixture::new().await;
+    let too_long = f
+        .send(
+            "PUT",
+            &format!("/api/v1/cycles/{}/review/{SECTION}/notes", f.cycle_id),
+            json!({"notes": "x".repeat(20_001)}),
+        )
+        .await;
+    assert_eq!(too_long.status, StatusCode::UNPROCESSABLE_ENTITY);
+    let unknown = f
+        .send(
+            "PUT",
+            &format!("/api/v1/cycles/{}/review/nope/notes", f.cycle_id),
+            json!({"notes": "x"}),
+        )
+        .await;
+    assert_eq!(unknown.status, StatusCode::NOT_FOUND);
+    let draft = f
+        .send(
+            "POST",
+            &format!("/api/v1/cycles/{}/review/{SECTION}/draft", f.cycle_id),
+            json!({"notes": "x".repeat(20_001)}),
+        )
+        .await;
+    assert_eq!(draft.status, StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+#[tokio::test]
 async fn review_endpoints_404_for_another_users_cycle() {
     let f = Fixture::new().await;
     let (other_cycle, _, _) = f.other_user_rows().await;
@@ -630,6 +707,14 @@ async fn review_endpoints_404_for_another_users_cycle() {
         )
         .await;
     assert_eq!(put.status, StatusCode::NOT_FOUND);
+    let notes = f
+        .send(
+            "PUT",
+            &format!("/api/v1/cycles/{other_cycle}/review/{SECTION}/notes"),
+            json!({"notes": "x"}),
+        )
+        .await;
+    assert_eq!(notes.status, StatusCode::NOT_FOUND);
     let draft = f
         .send(
             "POST",
@@ -1071,10 +1156,16 @@ async fn reports_enforce_ownership_on_every_id() {
 }
 
 #[tokio::test]
-async fn deleting_a_cycle_deletes_its_reports() {
+async fn deleting_a_cycle_deletes_its_reports_and_review_notes() {
     let f = Fixture::new().await;
     f.seed_report_data().await;
     f.create_report(json!({"cycle_id": f.cycle_id})).await;
+    f.send(
+        "PUT",
+        &format!("/api/v1/cycles/{}/review/{SECTION}/notes", f.cycle_id),
+        json!({"notes": "Goals"}),
+    )
+    .await;
 
     brag_frog::cycle::model::BragPhase::delete(&f.app.pool, f.cycle_id, f.user_id)
         .await
@@ -1084,4 +1175,9 @@ async fn deleting_a_cycle_deletes_its_reports() {
         .await
         .unwrap();
     assert_eq!(left, 0);
+    let notes: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM review_notes")
+        .fetch_one(&f.app.pool)
+        .await
+        .unwrap();
+    assert_eq!(notes, 0);
 }

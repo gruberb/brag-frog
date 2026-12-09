@@ -1,93 +1,140 @@
-# Review section configuration for self-assessment generation.
-# Aligned with Lattice's performance review format.
-# Override via custom/review_sections.toml for other platforms.
+# Review sections: one editor tab per [[sections]] entry, plus the prompt its AI draft uses.
+# These defaults are deliberately generic. A deployment replaces this file with
+# custom/review_sections.toml to mirror its own review form word for word.
 
 review_platform = "Lattice"
 
+# Optional organization values. When set, every self-review draft gets them as an
+# "Organization values" block, and the Career level drawer on the Review page lists them.
+# Section prompts can then ask the draft to show how a value appeared in the work.
+#
+# [[values]]
+# name = "<Value name>"
+# statement = "<One sentence on what the value means.>"
+# practices = [
+#     "<An observable behavior that shows the value.>",
+#     "<Another one.>",
+# ]
+
 [[sections]]
 slug = "impact_examples"
-title = "Contribution & Impact Examples"
-question = "Describe 1-2 examples of your work so far this year that illustrate your level of contribution and impact."
+title = "Impact examples"
+question = "Describe one or two examples of your work this cycle that show your contribution and impact."
 form_question_number = "1"
 form_required = true
-form_question = "Describe 1-2 examples of your work so far this year that illustrate your level of contribution and impact."
-form_guidance = "For each example, summarize:"
+form_question = "Describe one or two examples of your work this cycle that show your contribution and impact."
+form_guidance = "For each example, cover:"
 form_bullets = [
-    "The outcome or progress made (or impact still in progress)",
-    "The CLG behaviors needed for success and how they were demonstrated",
-    "What you learned that you'll carry forward, and what will you do next to continue your development",
+    "What you did and the difference it made for your team, your users, or the organization",
+    "How your career level expectations (and your organization's values, if it has them) showed up in how you approached the work",
+    "What you learned that you will apply next",
 ]
-form_tip = "Use concise, evidence-based examples to describe what changed, who was impacted, and how you approached the work."
+form_tip = "Keep each example short and evidence-based: what changed, who it affected, and how you approached it."
 form_placeholder = "Required: Write your response..."
 template = """## Example 1: <action-oriented headline>
 
-### Outcome or progress
-_What changed, who was impacted, and the evidence. If the impact is still in progress, say what is done and what is left._
-- 
+### What I did and the difference it made
+_Status, what changed, who it affected, and the evidence. For work still in progress, what is done and what is left._
+-
 
-### CLG behaviors demonstrated
-_The behaviors this work needed and how you showed them, with one concrete action each._
-- Complexity: 
-- Risk management: 
-- Influence and communication: 
+### How I approached it
+_The level expectations (and values) the work needed, each with one concrete action._
+-
 
-### Learnings and next steps
-_What you will carry forward, and what you will do next to keep developing._
-- 
+### What I learned
+_What you will carry into the next piece of work._
+-
 
 ## Example 2: <action-oriented headline>
 
-### Outcome or progress
-- 
+### What I did and the difference it made
+-
 
-### CLG behaviors demonstrated
-- 
+### How I approached it
+-
 
-### Learnings and next steps
-- 
-
-## Development focus for next half
-_Where you want to grow next, tied to the work above._
+### What I learned
 - """
 focus_priorities = true
-focus_priority_help = "Select department goals you want this Lattice answer to emphasize. Brag Frog will still use linked contribution examples, priorities, and logbook evidence."
-prompt = """Write one paste-ready answer for this Lattice self-review question:
-"Describe 1-2 examples of your work so far this year that illustrate your level of contribution and impact."
+focus_priority_help = "Select department goals you want this answer to emphasize. Brag Frog still uses linked priorities and logbook evidence."
+prompt = """Write one paste-ready answer for this self-review question:
+"Describe one or two examples of your work this cycle that show your contribution and impact."
 
 Fill in the outline given at the end. What goes into each part:
-- Example headline: action-oriented, naming what I did.
-- Outcome or progress: open with the status (completed, in progress, ready to launch) in one concrete sentence. Then 3-5 bullets on team, user, organization, reliability, launch, or operational impact, and on ownership, scope, sequencing, and the collaborators involved. Use only the strongest ticket IDs as supporting evidence, not as the structure.
-- CLG behaviors demonstrated: one bullet per behavior, each tied to a concrete action and why the work needed it. Keep the listed behaviors; add Team contribution or Domain expertise when the evidence supports it.
-- Learnings and next steps: 1-2 bullets on what I learned and how I will apply it next.
-- Development focus for next half: 4-6 bullets on what I want to keep developing, tied to the work above and to team success.
+- Example headline: action-oriented, saying what I did.
+- What I did and the difference it made: open with the status (completed, in progress, ready to launch) in one concrete sentence. Then 3-5 bullets on the impact for the team, users, or organization, and on ownership, scope, sequencing, and the collaborators involved.
+- How I approached it: 2-4 bullets, each tying one concrete action to why the work needed it. If an "Organization values" block is present above, tie at least one bullet to a value by name.
+- What I learned: 1-2 bullets on what I learned and how I will apply it next.
 
 Output rules:
-- Write in first person with a direct self-review style: concrete, evidence-dense, confident, and outcome-oriented.
-- Use two examples when the evidence supports two strong examples; use one example only if the second would be weak, and then leave out the second example. Always include the development focus.
-- Prefer selected department goals and contribution examples first, then linked priorities and logbook entries.
-- Favor impact and stakeholder value over long ticket lists. Link only the most important Jira IDs. If a Jira URL appears in the evidence for a cited issue, format the issue key as a Markdown link.
+- Write in first person: concrete, evidence-dense, confident, and outcome-oriented.
+- Use two examples when the evidence supports two strong ones; otherwise leave out the second example.
+- Prefer selected department goals first, then linked priorities and logbook entries.
+- Favor impact and stakeholder value over long ticket lists. Cite only the most important ticket IDs, as Markdown links when the evidence includes their URL.
 - Name teams, stakeholders, and collaborators when the evidence provides them.
-- Do not undercut impact with phrases like "has not fully shipped yet"; if work is still in progress, frame the concrete progress, risk reduction, launch readiness, or remaining rollout work.
-- Do not invent metrics. If quantitative evidence is absent, use concrete qualitative outcomes.
-- Avoid vague phrases such as "demonstrated domain expertise" unless tied to a concrete action."""
-prompt_with_clg = """Write one paste-ready answer for this Lattice self-review question:
-"Describe 1-2 examples of your work so far this year that illustrate your level of contribution and impact."
+- Frame in-progress work by its concrete progress, risk reduction, or remaining rollout, without undercutting phrases such as "has not fully shipped yet".
+- Do not invent metrics. Without quantitative evidence, use concrete qualitative outcomes."""
+prompt_with_clg = """Write one paste-ready answer for this self-review question:
+"Describe one or two examples of your work this cycle that show your contribution and impact."
 
 Fill in the outline given at the end. What goes into each part:
-- Example headline: action-oriented, naming what I did.
-- Outcome or progress: open with the status (completed, in progress, ready to launch) in one concrete sentence. Then 3-5 bullets on team, user, organization, reliability, launch, or operational impact, and on ownership, scope, sequencing, and the collaborators involved. Use only the strongest ticket IDs as supporting evidence, not as the structure.
-- CLG behaviors demonstrated: one bullet per behavior, each tied to a concrete action and why the work needed it. Keep the listed behaviors; add Team contribution or Domain expertise when the evidence supports it.
-- Learnings and next steps: 1-2 bullets on what I learned and how I will apply it next.
-- Development focus for next half: 4-6 bullets on what I want to keep developing, tied to the work above and to team success.
+- Example headline: action-oriented, saying what I did.
+- What I did and the difference it made: open with the status (completed, in progress, ready to launch) in one concrete sentence. Then 3-5 bullets on the impact for the team, users, or organization, and on ownership, scope, sequencing, and the collaborators involved.
+- How I approached it: 2-4 bullets. Start each with the career level dimension it shows (for example "Complexity:", "Risk management:", "Communication:"), using the level expectations above, and tie it to one concrete action. If an "Organization values" block is present above, tie at least one bullet to a value by name.
+- What I learned: 1-2 bullets on what I learned and how I will apply it next.
 
 Output rules:
-- Write in first person with a direct self-review style: concrete, evidence-dense, confident, and outcome-oriented.
-- Use two examples when the evidence supports two strong examples; use one example only if the second would be weak, and then leave out the second example. Always include the development focus.
-- Prefer selected department goals and contribution examples first, then linked priorities and logbook entries.
-- Favor impact and stakeholder value over long ticket lists. Link only the most important Jira IDs. If a Jira URL appears in the evidence for a cited issue, format the issue key as a Markdown link.
+- Write in first person: concrete, evidence-dense, confident, and outcome-oriented.
+- Use two examples when the evidence supports two strong ones; otherwise leave out the second example.
+- Prefer selected department goals first, then linked priorities and logbook entries.
+- Favor impact and stakeholder value over long ticket lists. Cite only the most important ticket IDs, as Markdown links when the evidence includes their URL.
 - Name teams, stakeholders, and collaborators when the evidence provides them.
-- Use the CLG behavior section explicitly. Choose the most relevant behaviors from Complexity, Risk Management, Influence, Communication, Team Contribution, and Domain Expertise. Do not include generic CLG claims; tie every behavior to a concrete action.
-- Do not undercut impact with phrases like "has not fully shipped yet"; if work is still in progress, frame the concrete progress, risk reduction, launch readiness, or remaining rollout work.
-- Do not invent metrics. If quantitative evidence is absent, use concrete qualitative outcomes.
-- Avoid vague phrases such as "demonstrated domain expertise" unless tied to a concrete action."""
-promotion_addendum = "The engineer is targeting promotion. Emphasize scope, complexity, ownership, and cross-team influence that credibly demonstrate next-level readiness without overclaiming."
+- Pick the level dimensions the evidence supports best. Never make a generic claim about a dimension or value; every one needs a concrete action.
+- Frame in-progress work by its concrete progress, risk reduction, or remaining rollout, without undercutting phrases such as "has not fully shipped yet".
+- Do not invent metrics. Without quantitative evidence, use concrete qualitative outcomes."""
+promotion_addendum = "The engineer is targeting promotion. Emphasize scope, complexity, ownership, and cross-team influence that credibly show next-level readiness without overclaiming."
+
+[[sections]]
+slug = "looking_ahead"
+title = "Looking ahead"
+question = "What do you want to build on or develop next cycle, and what support would help?"
+form_question_number = "2"
+form_required = false
+form_question = "What do you want to build on or develop next cycle, and what support would help?"
+form_placeholder = "Write your response (optional)..."
+template = """### Build on
+_Strengths from this cycle you want to use more._
+-
+
+### Develop
+_Skills or scope you want to grow into, tied to your work and your team's goals._
+-
+
+### Support that would help
+_Concrete asks: projects, people, time, or feedback._
+- """
+prompt = """Write one paste-ready answer for this self-review question:
+"What do you want to build on or develop next cycle, and what support would help?"
+
+Fill in the outline given at the end:
+- Build on: 1-3 bullets on strengths the evidence shows, each tied to a piece of work from this cycle.
+- Develop: 2-3 bullets on skills or scope to grow into next, tied to gaps or open work visible in the evidence and to the team's goals.
+- Support that would help: 1-3 specific, actionable asks (a project, a partner, time, feedback), each linked to one Develop bullet.
+
+Output rules:
+- Write in first person, forward-looking and specific. Short bullets.
+- Do not retell the work from this cycle; mention it only as far as needed to ground a bullet.
+- Do not invent commitments or dates."""
+prompt_with_clg = """Write one paste-ready answer for this self-review question:
+"What do you want to build on or develop next cycle, and what support would help?"
+
+Fill in the outline given at the end:
+- Build on: 1-3 bullets on strengths the evidence shows, each tied to a piece of work from this cycle and to the level expectations above.
+- Develop: 2-3 bullets on skills or scope to grow into next. Use the level expectations above (and the next level's, when present) to pick dimensions where the evidence is thin, and tie them to the team's goals.
+- Support that would help: 1-3 specific, actionable asks (a project, a partner, time, feedback), each linked to one Develop bullet.
+
+Output rules:
+- Write in first person, forward-looking and specific. Short bullets.
+- Do not retell the work from this cycle; mention it only as far as needed to ground a bullet.
+- Do not invent commitments or dates."""
+promotion_addendum = "The engineer is targeting promotion. Frame Develop around the gaps between the current and next level that the evidence shows, and the support that would close them."

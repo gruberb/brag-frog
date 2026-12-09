@@ -90,10 +90,24 @@ pub struct ReviewSection {
     pub promotion_addendum: String,
 }
 
+/// One organization value that review answers are expected to reflect.
+/// Deployments define their own in `custom/review_sections.toml`; the default config has none.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OrgValue {
+    pub name: String,
+    pub statement: String,
+    /// Observable behaviors for the value. They give the AI draft concrete hooks to tie
+    /// evidence to, instead of claiming the value in general terms.
+    #[serde(default)]
+    pub practices: Vec<String>,
+}
+
 /// Top-level review config loaded from TOML.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ReviewConfig {
     pub review_platform: String,
+    #[serde(default)]
+    pub values: Vec<OrgValue>,
     pub sections: Vec<ReviewSection>,
 }
 
@@ -120,4 +134,28 @@ pub fn review_config() -> &'static ReviewConfig {
 /// Returns the ReviewSection for a given slug.
 pub fn get_section(slug: &str) -> Option<&'static ReviewSection> {
     review_config().sections.iter().find(|s| s.slug == slug)
+}
+
+/// The engineer's own notes for one review section, decrypted. AI drafts of the section
+/// build on them; they are never part of the section's text.
+#[derive(Debug, Clone)]
+pub struct ReviewNote {
+    pub section: String,
+    pub notes: String,
+}
+
+/// Raw `review_notes` row with the AES-256-GCM encrypted `notes` BLOB.
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct ReviewNoteRow {
+    pub section: String,
+    pub notes: Vec<u8>,
+}
+
+impl ReviewNoteRow {
+    pub fn decrypt(self, crypto: &UserCrypto) -> Result<ReviewNote, AppError> {
+        Ok(ReviewNote {
+            section: self.section,
+            notes: crypto.decrypt(&self.notes)?,
+        })
+    }
 }

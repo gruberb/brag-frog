@@ -91,7 +91,7 @@ docs: documentation change
 
 ### Adding a migration
 
-1. Create a new `.sql` file in `apps/api/migrations/` (next number after `025_reports.sql`)
+1. Create a new `.sql` file in `apps/api/migrations/` (next number after `026_review_notes.sql`)
 2. Register it in the `INCREMENTAL_MIGRATIONS` array in `apps/api/src/db/mod.rs`
 3. Never modify `001_initial.sql` or any released migration
 4. Migrations run automatically at startup

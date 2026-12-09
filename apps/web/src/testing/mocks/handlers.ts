@@ -114,6 +114,7 @@ const config = (): ConfigResponse => ({
   instance_name: 'Brag Frog',
   review_platform: 'Lattice',
   review_sections: db.sections,
+  values: [{ name: 'Own the outcome', statement: 'We finish what we start.', practices: ['We close the loop with stakeholders.'] }],
   services: db.integrations.map((i) => ({ service: i.service, display_name: i.display_name, token_url: i.token_url, note: i.note, token_only: i.token_only, oauth_connect: i.oauth_connect, fields: i.fields })),
   clg_levels: [
     {
@@ -447,7 +448,17 @@ export const handlers = [
     if (!cfg) return err(404, 'not_found', 'Unknown section');
     return HttpResponse.json(sectionFor(Number(params.id), cfg));
   }),
-  http.post(`${BASE}/cycles/:id/review/:slug/draft`, async () => {
+  http.put(`${BASE}/cycles/:id/review/:slug/notes`, async ({ params, request }) => {
+    const { notes } = (await request.json()) as { notes: string };
+    const cfg = db.sections.find((s) => s.slug === params.slug);
+    if (!cfg) return err(404, 'not_found', 'Unknown section');
+    const key = `${params.id}:${params.slug}`;
+    if (notes.trim()) db.notes[key] = notes;
+    else delete db.notes[key];
+    return HttpResponse.json(sectionFor(Number(params.id), cfg));
+  }),
+  http.post(`${BASE}/cycles/:id/review/:slug/draft`, async ({ request }) => {
+    db.lastDraft = (await request.json()) as Record<string, unknown>;
     await delay(60);
     return HttpResponse.json({ markdown: '## 1. Drafted example\n\nA first draft from your logbook and priorities.' });
   }),

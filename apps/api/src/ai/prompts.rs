@@ -4,14 +4,15 @@ use crate::archive::ContributionExample;
 use crate::cycle::model::MeetingPrepNote;
 use crate::identity::clg::ClgLevel;
 use crate::objectives::model::{DepartmentGoal, Priority};
-use crate::review::model::{AiDocument, get_section};
+use crate::review::model::{AiDocument, OrgValue, get_section, review_config};
 use crate::worklog::model::BragEntry;
 
 /// Assembles a complete prompt for one self-review section.
 ///
 /// Combines phase context (stats, department goals, priorities, entries) with
 /// a section-specific instruction loaded from the review_sections config.
-/// Optionally embeds CLG level expectations and promotion framing.
+/// Optionally embeds CLG level expectations and promotion framing, and the engineer's own
+/// notes for the section, which take priority over the logged evidence.
 #[allow(clippy::too_many_arguments)]
 pub fn build_self_reflection_prompt(
     section: &str,
@@ -21,6 +22,7 @@ pub fn build_self_reflection_prompt(
     contribution_examples: &[ContributionExample],
     example_entry_ids: &HashMap<i64, Vec<i64>>,
     focused_dept_goal_ids: &[i64],
+    notes: Option<&str>,
     phase_name: &str,
     clg_level: Option<&ClgLevel>,
     wants_promotion: bool,
@@ -126,7 +128,9 @@ One-liner: {}
         String::new()
     };
 
-    let review_platform = &crate::review::model::review_config().review_platform;
+    let review = review_config();
+    let review_platform = &review.review_platform;
+    let values_context = format_org_values(&review.values);
 
     let context = format!(
         r#"You are helping a software engineer write their half-year self-review for a {review_platform} performance review cycle.
@@ -148,7 +152,7 @@ Phase: {phase_name}
 
 ## Unlinked entries (no priority assigned)
 {unlinked_text}
-{clg_context}
+{clg_context}{values_context}
 "#,
         review_platform = review_platform,
         phase_name = phase_name,
@@ -159,6 +163,7 @@ Phase: {phase_name}
         contribution_examples_text = contribution_examples_text,
         unlinked_text = entries_by_priority.1,
         clg_context = clg_context,
+        values_context = values_context,
     );
 
     let instruction = if let Some(sec) = get_section(section) {
@@ -181,7 +186,31 @@ Phase: {phase_name}
         "Write a general summary of accomplishments for this period.".to_string()
     };
 
-    format!("{}\n\n---\n\n{}", context, instruction)
+    format!(
+        "{}{}\n\n---\n\n{}",
+        context,
+        format_section_notes(notes),
+        instruction
+    )
+}
+
+/// The engineer's notes for this section. They are the one source only the engineer can
+/// supply (next year's goals, how they see the work), so the draft builds on them and the
+/// logbook supports them, not the other way around.
+fn format_section_notes(notes: Option<&str>) -> String {
+    match notes.map(str::trim).filter(|n| !n.is_empty()) {
+        None => String::new(),
+        Some(n) => format!(
+            r#"
+## The engineer's own notes for this answer
+Build the answer from these notes first. Cover every point in them, keep their goals and claims, and use the evidence above to support or sharpen them. Add points from the evidence only where the notes leave a part of the outline empty. Never contradict the notes.
+
+<notes>
+{n}
+</notes>
+"#
+        ),
+    }
 }
 
 /// The section's outline (the template the editor starts from) as the answer's structure.
@@ -203,6 +232,24 @@ Answer by filling in this outline, as Markdown:
 {outline}
 </outline>"#
     )
+}
+
+/// The organization values as prompt context, or nothing when the deployment defines none.
+/// Section prompts refer to this block by its heading.
+fn format_org_values(values: &[OrgValue]) -> String {
+    if values.is_empty() {
+        return String::new();
+    }
+    let mut out = String::from(
+        "\n## Organization values\nTie a value to the work only through a concrete action in the evidence; never claim a value in general terms.\n",
+    );
+    for v in values {
+        out.push_str(&format!("\n### {}\n{}\n", v.name, v.statement));
+        for p in &v.practices {
+            out.push_str(&format!("- {p}\n"));
+        }
+    }
+    out
 }
 
 struct ScopedSelfReflectionData {
@@ -1259,6 +1306,7 @@ mod tests {
             &examples,
             &example_entry_ids,
             &[1],
+            None,
             "2026 H1",
             None,
             false,
@@ -1283,6 +1331,7 @@ mod tests {
             &[],
             &HashMap::new(),
             &[],
+            None,
             "2026 H2",
             None,
             false,
@@ -1293,5 +1342,54 @@ mod tests {
         assert!(prompt.contains(&format!("<outline>\n{outline}\n</outline>")));
         // The section prompt must not describe a competing structure.
         assert!(!prompt.contains("Use exactly this structure"));
+    }
+
+    #[test]
+    fn section_notes_come_before_the_instruction_and_blank_notes_add_nothing() {
+        init_review_config();
+        let draft = |notes| {
+            build_self_reflection_prompt(
+                "looking_ahead",
+                &[],
+                &[],
+                &[],
+                &[],
+                &HashMap::new(),
+                &[],
+                notes,
+                "2026 H2",
+                None,
+                false,
+            )
+        };
+        let prompt = draft(Some("Grow into multi-team tech lead work."));
+        let notes_at = prompt
+            .find("<notes>\nGrow into multi-team tech lead work.\n</notes>")
+            .expect("notes block");
+        assert!(notes_at < prompt.find("\n---\n").unwrap());
+        assert_eq!(draft(Some("  \n ")), draft(None));
+        assert!(!draft(None).contains("<notes>"));
+    }
+
+    #[test]
+    fn org_values_render_with_practices_and_are_omitted_when_unset() {
+        assert_eq!(format_org_values(&[]), "");
+        let block = format_org_values(&[
+            OrgValue {
+                name: "Own the outcome".into(),
+                statement: "We finish what we start.".into(),
+                practices: vec!["We close the loop with stakeholders.".into()],
+            },
+            OrgValue {
+                name: "Be candid".into(),
+                statement: "We say the hard thing.".into(),
+                practices: vec![],
+            },
+        ]);
+        assert!(block.contains("## Organization values"));
+        assert!(block.contains(
+            "### Own the outcome\nWe finish what we start.\n- We close the loop with stakeholders.\n"
+        ));
+        assert!(block.ends_with("### Be candid\nWe say the hard thing.\n"));
     }
 }

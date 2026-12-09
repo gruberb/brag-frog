@@ -20,7 +20,7 @@ import { toast, toastError } from '@/stores/toast';
 import type { ContentFormat, EntrySummary, ReviewSection } from '@/types/api/models';
 import { shortDate } from '@/utils/dates';
 import { sourceMeta } from '@/utils/entries';
-import { useDraftSection, useReview, useSaveSection } from '../api/review';
+import { useDraftSection, useReview, useSaveNotes, useSaveSection } from '../api/review';
 import { CareerLevelDrawer } from './CareerLevelDrawer';
 
 export type EvidenceSlot = ComponentType<{ open: boolean; onOpenChange: (o: boolean) => void; onInsert: (e: EntrySummary) => void }>;
@@ -42,6 +42,27 @@ const FORMATS: { value: ExportFormat; label: string }[] = [
   { value: 'pdf', label: 'PDF' },
   { value: 'docx', label: 'DOCX' },
 ];
+
+/** The engineer's own input for a section: goals, key points or rough paragraphs. Saved on blur;
+ * AI drafts build on it first. It is never part of the review text itself. */
+function NotesPanel({ cycleId, section, value, onChange, readOnly }: {
+  cycleId: number; section: ReviewSection; value: string; onChange: (v: string) => void; readOnly: boolean;
+}) {
+  const save = useSaveNotes(cycleId);
+  const id = `notes-${section.slug}`;
+  const onBlur = () => {
+    if (value !== (section.notes ?? '')) save.mutate({ slug: section.slug, notes: value }, { onError: toastError });
+  };
+  return (
+    <Card className="card-b" style={{ marginBottom: 12 }}>
+      <div className="field" style={{ margin: 0 }}>
+        <label htmlFor={id}>Your notes {save.isPending ? <span className="small muted">· Saving…</span> : save.isSuccess ? <span className="small muted">· Saved</span> : null}</label>
+        <textarea id={id} rows={4} value={value} readOnly={readOnly} onChange={(e) => onChange(e.target.value)} onBlur={onBlur}
+          placeholder="Goals, key points or a few rough paragraphs. Draft with AI builds the answer from these first, then adds evidence from your logbook." />
+      </div>
+    </Card>
+  );
+}
 
 function SectionEditor({ cycleId, section, readOnly, jiraBase, Evidence, EntryDrawerView, searchEntries, handleRef }: {
   cycleId: number; section: ReviewSection; readOnly: boolean; jiraBase: string | null; Evidence: EvidenceSlot; EntryDrawerView: EntryDrawerSlot;
@@ -122,10 +143,13 @@ export function ReviewPage({ cycleId, section: sectionSlug, onSectionChange, rea
   const [guidanceToggle, setGuidanceToggle] = useState<Record<string, boolean>>({});
   const [level, setLevel] = useState(false);
   const [picked, setPicked] = useState<number[]>([]);
+  // Notes being typed, per section; falls back to the saved notes until the user edits them.
+  const [notesEdit, setNotesEdit] = useState<Record<string, string>>({});
   const [busyExport, setBusyExport] = useState(false);
 
   const sections = useMemo(() => review.data?.sections ?? [], [review.data]);
   const active = sections.find((s) => s.slug === sectionSlug) ?? sections[0];
+  const notesFor = (s: ReviewSection) => notesEdit[s.slug] ?? s.notes ?? '';
   const guidance = active ? (guidanceToggle[active.slug] ?? !hasContent(active.content, active.content_format)) : false;
   const startFromOutline = async () => {
     if (!active?.template || !handle.current) return;
@@ -154,7 +178,7 @@ export function ReviewPage({ cycleId, section: sectionSlug, onSectionChange, rea
   const runDraft = () => {
     if (!active) return;
     draft.mutate(
-      { slug: active.slug, goal_ids: picked },
+      { slug: active.slug, goal_ids: picked, notes: notesFor(active) },
       {
         onSuccess: async ({ markdown }) => {
           const editor = handle.current;
@@ -203,7 +227,7 @@ export function ReviewPage({ cycleId, section: sectionSlug, onSectionChange, rea
                     ))}
                   </fieldset>
                 )}
-                <div className="small muted">The draft fills in the outline. If you have already written something, it is added below.</div>
+                <div className="small muted">The draft fills in the outline from your notes and logbook. If you have already written something, it is added below.</div>
                 <Button variant="primary" size="sm" onClick={runDraft} disabled={draft.isPending}>{draft.isPending ? 'Drafting…' : 'Generate draft'}</Button>
               </div>
             </Popover>
@@ -243,6 +267,14 @@ export function ReviewPage({ cycleId, section: sectionSlug, onSectionChange, rea
               {active.form_tip && <p className="small muted" style={{ margin: '8px 0 0' }}>{active.form_tip}</p>}
             </Card>
           )}
+          <NotesPanel
+            key={`notes:${cycleId}:${active.slug}`}
+            cycleId={cycleId}
+            section={active}
+            value={notesFor(active)}
+            onChange={(v) => setNotesEdit((n) => ({ ...n, [active.slug]: v }))}
+            readOnly={readOnly}
+          />
           <SectionEditor
             key={`${cycleId}:${active.slug}`}
             cycleId={cycleId}
