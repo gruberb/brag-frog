@@ -2,6 +2,11 @@
 
 All notable changes to Brag Frog will be documented in this file.
 
+## [6.9.0] - 2026-12-16
+
+### Added
+- Logbook: Bulk edit can select all loaded entries and delete the selection after confirmation. If a request fails, the remaining entries stay selected for retry.
+
 ## [6.8.1] - 2026-12-09
 
 ### Added
