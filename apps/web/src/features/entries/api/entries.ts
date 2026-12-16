@@ -97,7 +97,7 @@ export function useDeleteEntry() {
   return useMutation({ mutationFn: deleteEntry, onSuccess: () => refreshEntryViews(qc) });
 }
 
-export function useBulkDelete() {
+export function useBulkDelete(onProgress: (completed: number) => void) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (ids: number[]) => {
@@ -111,6 +111,7 @@ export function useBulkDelete() {
           }
         }
         removed.push(id);
+        onProgress(removed.length);
       }
       return { removed };
     },

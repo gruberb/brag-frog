@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { ConfirmAction } from '@/components/ui/ConfirmAction';
 import { Select } from '@/components/ui/Select';
+import { Spinner } from '@/components/ui/Spinner';
 import { toast, toastError } from '@/stores/toast';
 import type { BulkRequest } from '@/types/api/models';
 import { complexityOptions, reachOptions, roleOptions } from '@/utils/entries';
@@ -18,7 +19,8 @@ type Props = {
 /** Applies one patch to every selected entry. Empty fields mean "leave unchanged"; teams are appended, not replaced. */
 export function BulkBar({ ids, priorities, onSelectLoaded, onRemoved, onDone }: Props) {
   const bulk = useBulkUpdate();
-  const del = useBulkDelete();
+  const [completed, setCompleted] = useState(0);
+  const del = useBulkDelete(setCompleted);
   const [priority, setPriority] = useState('');
   const [reach, setReach] = useState('');
   const [complexity, setComplexity] = useState('');
@@ -49,8 +51,15 @@ export function BulkBar({ ids, priorities, onSelectLoaded, onRemoved, onDone }: 
       <ConfirmAction
         title={`Delete ${entryCount}?`}
         message="Manual entries will be deleted permanently. Synced entries will be hidden from the logbook and stay hidden after sync."
+        pendingMessage={(
+          <div className="row" role="status">
+            <span aria-hidden="true"><Spinner /></span>
+            <span>Deleting entries… {completed} of {ids.length} processed.</span>
+          </div>
+        )}
         trigger={(open) => <Button variant="danger" disabled={busy || ids.length === 0} onClick={open}>Delete selected</Button>}
         onConfirm={async () => {
+          setCompleted(0);
           const { removed, failure } = await del.mutateAsync(ids);
           if (failure) {
             onRemoved(removed);

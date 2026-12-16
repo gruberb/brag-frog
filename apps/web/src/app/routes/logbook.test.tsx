@@ -79,9 +79,12 @@ describe('Logbook', () => {
 
   it('confirms bulk deletion and retries only the entries left after a failure', async () => {
     const attempts: string[] = [];
-    server.use(http.delete('/api/v1/entries/:id', ({ params }) => {
+    let failSecondDelete!: () => void;
+    const secondDelete = new Promise<void>((resolve) => { failSecondDelete = resolve; });
+    server.use(http.delete('/api/v1/entries/:id', async ({ params }) => {
       attempts.push(String(params.id));
       if (attempts.length === 2) {
+        await secondDelete;
         return HttpResponse.json({ error: { code: 'internal', message: 'Try again' } }, { status: 500 });
       }
       return undefined;
@@ -102,6 +105,13 @@ describe('Logbook', () => {
     expect(screen.getByRole('dialog', { name: 'Delete 2 entries?' })).toBeInTheDocument();
     expect(attempts).toHaveLength(0);
     await confirmDelete();
+    const pending = await screen.findByRole('dialog', { name: 'Delete 2 entries?' });
+    await within(pending).findByText('Deleting entries… 1 of 2 processed.');
+    expect(within(pending).getByRole('status')).toHaveTextContent('1 of 2 processed');
+    expect(within(pending).getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    await user.keyboard('{Escape}');
+    expect(pending).toBeInTheDocument();
+    failSecondDelete();
     await screen.findByText('1 selected');
     expect(attempts).toHaveLength(2);
     await openDelete();
