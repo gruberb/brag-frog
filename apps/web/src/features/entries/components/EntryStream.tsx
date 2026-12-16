@@ -58,7 +58,7 @@ export function EntryStream({ query, onOpen, selectMode, selected, onToggle, emp
       <div ref={sentinel} />
       {hasNextPage && (
         <div style={{ textAlign: 'center', margin: '12px 0' }}>
-          <Button onClick={() => void fetchNextPage()} disabled={isFetchingNextPage}>
+          <Button onClick={() => void fetchNextPage()} pending={isFetchingNextPage}>
             {isFetchingNextPage ? 'Loading…' : 'Load more'}
           </Button>
         </div>

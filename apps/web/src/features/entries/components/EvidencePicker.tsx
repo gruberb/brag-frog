@@ -44,7 +44,7 @@ export function EvidencePicker({ open, onOpenChange, onInsert }: Props) {
           </div>
         ))}
         {entries.hasNextPage && (
-          <Button onClick={() => entries.fetchNextPage()} disabled={entries.isFetchingNextPage} style={{ width: '100%' }}>
+          <Button onClick={() => entries.fetchNextPage()} pending={entries.isFetchingNextPage} style={{ width: '100%' }}>
             Load more
           </Button>
         )}

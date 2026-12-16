@@ -52,7 +52,7 @@ export function PriorityForm({ defaults, goals, readOnly, submitLabel, onSubmit,
       </fieldset>
       <div className="row" style={{ justifyContent: 'flex-end' }}>
         {onCancel && <Button onClick={onCancel}>Cancel</Button>}
-        {!readOnly && <Button variant="primary" type="submit" disabled={isSubmitting}>{submitLabel}</Button>}
+        {!readOnly && <Button variant="primary" type="submit" pending={isSubmitting}>{submitLabel}</Button>}
       </div>
     </form>
   );

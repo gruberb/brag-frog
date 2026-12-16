@@ -57,10 +57,12 @@ export function ReportDialog({ open, onOpenChange, matching, priorityNames }: Pr
   const create = useCreateReport();
   const reports = useReports(cycle?.id ?? null, open && tab === 'past');
   const del = useDeleteReport();
-  const [busyId, setBusyId] = useState<number | null>(null);
+  const [generating, setGenerating] = useState(false);
+  const [downloading, setDownloading] = useState<{ id: number; format: ExportFormat } | null>(null);
 
   const generate = async () => {
-    if (!cycle) return;
+    if (!cycle || generating) return;
+    setGenerating(true);
     setError(null);
     setNote(null);
     try {
@@ -72,17 +74,19 @@ export function ReportDialog({ open, onOpenChange, matching, priorityNames }: Pr
     } catch (e) {
       if (e instanceof ApiError && e.code === 'empty_selection') setError('No entries match the current filters. Widen them and try again.');
       else setError(e instanceof Error ? e.message : 'Could not create the report');
+    } finally {
+      setGenerating(false);
     }
   };
 
   const redownload = async (id: number, f: ExportFormat) => {
-    setBusyId(id);
+    setDownloading({ id, format: f });
     try {
       await download(f, await fetchReport(id), jiraBase);
     } catch (e) {
       toastError(e);
     } finally {
-      setBusyId(null);
+      setDownloading(null);
     }
   };
 
@@ -119,8 +123,8 @@ export function ReportDialog({ open, onOpenChange, matching, priorityNames }: Pr
           {note && <div className="small" role="status">{note}</div>}
           <div className="row between">
             <span className="small muted">{create.isPending ? (withAi && has_ai ? 'Generating, the AI summary can take up to two minutes…' : 'Generating…') : ''}</span>
-            <Button variant="primary" icon={create.isPending ? undefined : '⬇'} onClick={generate} disabled={create.isPending || matching === 0 || !cycle}>
-              {create.isPending ? 'Generating…' : 'Generate and download'}
+            <Button variant="primary" icon="⬇" pending={generating} onClick={generate} disabled={matching === 0 || !cycle}>
+              {generating ? 'Generating…' : 'Generate and download'}
             </Button>
           </div>
         </div>
@@ -138,7 +142,7 @@ export function ReportDialog({ open, onOpenChange, matching, priorityNames }: Pr
                 </div>
                 <div className="row">
                   {FORMATS.map((f) => (
-                    <Button key={f.value} size="sm" variant="transfer" disabled={busyId === r.id} onClick={() => redownload(r.id, f.value)} aria-label={`Download ${r.title} as ${f.label}`}>
+                    <Button key={f.value} size="sm" variant="transfer" pending={downloading?.id === r.id && downloading.format === f.value} disabled={!!downloading} onClick={() => redownload(r.id, f.value)} aria-label={`Download ${r.title} as ${f.label}`}>
                       {SHORT[f.value]}
                     </Button>
                   ))}

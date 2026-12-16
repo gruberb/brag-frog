@@ -32,7 +32,7 @@ export function PeoplePanel() {
         >
           <input aria-label="Email" placeholder="email@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
           <input aria-label="Name" placeholder="Display name" value={name} onChange={(e) => setName(e.target.value)} />
-          <Button variant="primary" type="submit" size="sm" disabled={add.isPending}>Add person</Button>
+          <Button variant="primary" type="submit" size="sm" pending={add.isPending}>Add person</Button>
           {error && <span className="err-text" role="alert">{error}</span>}
         </form>
       )}
@@ -43,7 +43,7 @@ export function PeoplePanel() {
         {q.data?.map((p) => (
           <div key={p.id} className="row between">
             <span><b>{p.email}</b> · {p.display_name}{p.team ? ` · ${p.team}` : ''}</span>
-            {!readOnly && <Button size="sm" variant="danger" onClick={() => remove.mutate(p.id, { onError: toastError })} aria-label={`Remove ${p.email}`}>Remove</Button>}
+            {!readOnly && <Button size="sm" variant="danger" pending={remove.isPending && remove.variables === p.id} disabled={remove.isPending} onClick={() => remove.mutate(p.id, { onError: toastError })} aria-label={`Remove ${p.email}`}>Remove</Button>}
           </div>
         ))}
       </div>

@@ -69,7 +69,7 @@ export function QuickComposer() {
 
   const submit = async () => {
     const t = title.trim();
-    if (!t) return;
+    if (!t || create.isPending) return;
     try {
       await create.mutateAsync({ title: t, entry_type: type, priority_id: priority ? Number(priority) : undefined, occurred_at: isoDay(new Date()) });
       setTitle('');
@@ -97,7 +97,7 @@ export function QuickComposer() {
               else void submit();
             }}
           />
-          <Button variant="primary" onClick={() => void submit()} disabled={!title.trim() || create.isPending}>
+          <Button variant="primary" onClick={() => void submit()} pending={create.isPending} disabled={!title.trim()}>
             Log
           </Button>
         </div>

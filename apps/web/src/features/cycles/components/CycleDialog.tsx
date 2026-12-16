@@ -33,7 +33,7 @@ export function CycleDialog({ open, onOpenChange }: { open: boolean; onOpenChang
         <label className="small row"><input type="checkbox" {...register('activate')} /> Make this the active cycle</label>
         <div className="row" style={{ justifyContent: 'flex-end' }}>
           <Button onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button variant="primary" type="submit" disabled={create.isPending}>Create cycle</Button>
+          <Button variant="primary" type="submit" pending={create.isPending}>Create cycle</Button>
         </div>
       </form>
     </Dialog>

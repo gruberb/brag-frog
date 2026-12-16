@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
@@ -52,7 +52,7 @@ function ProfileForm({ profile }: { profile: User }) {
       noValidate
     >
       <Card>
-        <CardHeader title="Profile"><Button variant="primary" size="sm" type="submit" disabled={save.isPending || !isDirty}>Save</Button></CardHeader>
+        <CardHeader title="Profile"><Button variant="primary" size="sm" type="submit" pending={save.isPending} disabled={!isDirty}>Save</Button></CardHeader>
         <CardBody className="grid g2">
           <div className="field"><label htmlFor="p-name">Display name</label><input id="p-name" {...register('display_name')} aria-invalid={!!errors.display_name} />{errors.display_name && <div className="err" role="alert">{errors.display_name.message}</div>}</div>
           <div className="field"><label htmlFor="p-level">Career level</label><Select id="p-level" {...register('role')} options={levels} placeholder="Not set" /></div>
@@ -71,10 +71,13 @@ function ProfileForm({ profile }: { profile: User }) {
 
 function SignOut() {
   const qc = useQueryClient();
+  const [signingOut, setSigningOut] = useState(false);
   return (
     <div className="row" style={{ justifyContent: 'flex-end', marginTop: 16 }}>
       <Button
+        pending={signingOut}
         onClick={async () => {
+          setSigningOut(true);
           try {
             await logout();
           } finally {

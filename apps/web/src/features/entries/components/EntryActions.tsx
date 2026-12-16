@@ -32,7 +32,7 @@ export function EntryActions({ entry, onDone }: { entry: Entry; onDone: () => vo
           <div className="row">
             <Select id="meeting-role" value={role} onChange={(e) => setRole(e.target.value)} options={ROLES} placeholder="Not classified" />
             <Button
-              disabled={!role || classify.isPending}
+              pending={classify.isPending} disabled={!role}
               onClick={() =>
                 classify.mutate({ id: entry.id, meeting_role: role, save_rule: saveRule }, { onSuccess: () => toast('Meeting classified'), onError: toastError })
               }

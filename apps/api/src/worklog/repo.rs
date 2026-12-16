@@ -1,9 +1,38 @@
+use std::collections::BTreeSet;
+
 use sqlx::SqlitePool;
 
 use crate::kernel::crypto::UserCrypto;
 use crate::kernel::error::AppError;
 
-use super::model::{BragEntry, BragEntryRow, CreateEntry, UpdateEntry};
+use super::model::{BragEntry, BragEntryRow, BulkUpdateEntries, CreateEntry, UpdateEntry};
+
+#[derive(sqlx::FromRow)]
+pub(super) struct UpdatedEntry {
+    id: i64,
+    pub phase_id: i64,
+    pub teams: Option<Vec<u8>>,
+    pub collaborators: Option<Vec<u8>>,
+}
+
+impl UpdatedEntry {
+    pub async fn save_lists(
+        &self,
+        db: &mut sqlx::SqliteConnection,
+        teams: Option<Vec<u8>>,
+        collaborators: Option<Vec<u8>>,
+    ) -> Result<(), AppError> {
+        sqlx::query(
+            "UPDATE brag_entries SET teams = COALESCE(?, teams), collaborators = COALESCE(?, collaborators) WHERE id = ?",
+        )
+        .bind(teams)
+        .bind(collaborators)
+        .bind(self.id)
+        .execute(db)
+        .await?;
+        Ok(())
+    }
+}
 
 impl BragEntry {
     /// All non-deleted entries in a phase, newest first.
@@ -435,6 +464,47 @@ impl BragEntry {
         Ok(())
     }
 
+    /// Removes owned entries in one commit and returns the cycles whose facets changed.
+    pub async fn bulk_delete(
+        pool: &SqlitePool,
+        user_id: i64,
+        ids: &[i64],
+    ) -> Result<BTreeSet<i64>, AppError> {
+        let ids = serde_json::to_string(ids)
+            .map_err(|error| AppError::Internal(format!("encode entry IDs: {error}")))?;
+        // Each commit can rewrite the database file on the Cloud Storage mount.
+        let mut tx = pool.begin().await?;
+        let deleted = sqlx::query_scalar::<_, i64>(
+            r#"
+            DELETE FROM brag_entries
+            WHERE id IN (SELECT value FROM json_each(?)) AND source = 'manual' AND week_id IN (
+                SELECT w.id FROM weeks w JOIN brag_phases p ON w.phase_id = p.id WHERE p.user_id = ?
+            )
+            RETURNING (SELECT phase_id FROM weeks WHERE id = brag_entries.week_id)
+            "#,
+        )
+        .bind(&ids)
+        .bind(user_id)
+        .fetch_all(&mut *tx)
+        .await?;
+        let hidden = sqlx::query_scalar::<_, i64>(
+            r#"
+            UPDATE brag_entries SET deleted_at = datetime('now')
+            WHERE id IN (SELECT value FROM json_each(?)) AND source != 'manual'
+              AND deleted_at IS NULL AND week_id IN (
+                SELECT w.id FROM weeks w JOIN brag_phases p ON w.phase_id = p.id WHERE p.user_id = ?
+            )
+            RETURNING (SELECT phase_id FROM weeks WHERE id = brag_entries.week_id)
+            "#,
+        )
+        .bind(&ids)
+        .bind(user_id)
+        .fetch_all(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        Ok(deleted.into_iter().chain(hidden).collect())
+    }
+
     /// Permanently removes ALL entries for a given source/user (used when disconnecting a service).
     pub async fn hard_delete_all_for_service(
         pool: &SqlitePool,
@@ -786,46 +856,36 @@ impl BragEntry {
         Ok(result.rows_affected())
     }
 
-    /// Updates metadata fields on a single entry using COALESCE to skip `None` values.
-    /// Used by bulk edit — caller pre-merges and encrypts teams/collaborators.
-    #[allow(clippy::too_many_arguments)]
-    pub async fn bulk_update_fields(
-        pool: &SqlitePool,
-        id: i64,
+    pub(super) async fn bulk_update_fields(
+        db: &mut sqlx::SqliteConnection,
         user_id: i64,
-        priority_id: Option<i64>,
-        teams: Option<&[u8]>,
-        collaborators: Option<&[u8]>,
-        reach: Option<&str>,
-        complexity: Option<&str>,
-        role: Option<&str>,
-    ) -> Result<(), AppError> {
-        sqlx::query(
+        input: &BulkUpdateEntries,
+    ) -> Result<Vec<UpdatedEntry>, AppError> {
+        let ids = serde_json::to_string(&input.entry_ids)
+            .map_err(|error| AppError::Internal(format!("encode entry IDs: {error}")))?;
+        let updated = sqlx::query_as(
             r#"
             UPDATE brag_entries SET
                 priority_id = COALESCE(?, priority_id),
-                teams = COALESCE(?, teams),
-                collaborators = COALESCE(?, collaborators),
                 reach = COALESCE(?, reach),
                 complexity = COALESCE(?, complexity),
                 role = COALESCE(?, role),
                 updated_at = datetime('now')
-            WHERE id = ? AND week_id IN (
+            WHERE id IN (SELECT value FROM json_each(?)) AND deleted_at IS NULL AND week_id IN (
                 SELECT w.id FROM weeks w JOIN brag_phases p ON w.phase_id = p.id WHERE p.user_id = ?
             )
+            RETURNING id, teams, collaborators, (SELECT phase_id FROM weeks WHERE id = brag_entries.week_id) AS phase_id
             "#,
         )
-        .bind(priority_id)
-        .bind(teams)
-        .bind(collaborators)
-        .bind(reach)
-        .bind(complexity)
-        .bind(role)
-        .bind(id)
+        .bind(input.priority_id)
+        .bind(&input.reach)
+        .bind(&input.complexity)
+        .bind(&input.role)
+        .bind(ids)
         .bind(user_id)
-        .execute(pool)
+        .fetch_all(db)
         .await?;
-        Ok(())
+        Ok(updated)
     }
 
     /// Updates the meeting classification fields (meeting_role and optionally teams).

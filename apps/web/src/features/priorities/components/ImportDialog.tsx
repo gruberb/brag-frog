@@ -22,7 +22,7 @@ export function ImportDialog({ open, onOpenChange, cycleId }: { open: boolean; o
         )}
         <div className="row" style={{ justifyContent: 'flex-end' }}>
           <Button onClick={() => onOpenChange(false)}>{result ? 'Close' : 'Cancel'}</Button>
-          <Button variant="primary" disabled={!file || cycleId == null || imp.isPending} onClick={() => file && cycleId != null && imp.mutate({ file, cycleId }, { onSuccess: setResult, onError: toastError })}>
+          <Button variant="primary" pending={imp.isPending} disabled={!file || cycleId == null} onClick={() => file && cycleId != null && imp.mutate({ file, cycleId }, { onSuccess: setResult, onError: toastError })}>
             {imp.isPending ? 'Importing…' : 'Import'}
           </Button>
         </div>

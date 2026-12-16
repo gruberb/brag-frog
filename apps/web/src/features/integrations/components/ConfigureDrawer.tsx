@@ -84,9 +84,9 @@ function Form({ integration, onClose }: { integration: Integration; onClose: () 
         )}
       </fieldset>
       <div className="row wrap">
-        {!readOnly && <Button variant="primary" type="submit" disabled={save.isPending}>{integration.is_enabled ? 'Save' : 'Connect'}</Button>}
-        <Button disabled={test.isPending || (needsToken && !integration.has_token && !token)} onClick={() => test.mutate({ service: integration.service, input: buildInput(integration, values, token) }, { onSuccess: setResult, onError: toastError })}>Test connection</Button>
-        {!readOnly && <Button disabled={!integration.is_enabled} onClick={() => sync.mutate({ service: integration.service }, { onSuccess: () => toast('Sync started'), onError: toastError })}>Sync now</Button>}
+        {!readOnly && <Button variant="primary" type="submit" pending={save.isPending}>{integration.is_enabled ? 'Save' : 'Connect'}</Button>}
+        <Button pending={test.isPending} disabled={needsToken && !integration.has_token && !token} onClick={() => test.mutate({ service: integration.service, input: buildInput(integration, values, token) }, { onSuccess: setResult, onError: toastError })}>Test connection</Button>
+        {!readOnly && <Button pending={sync.isPending} disabled={!integration.is_enabled} onClick={() => sync.mutate({ service: integration.service }, { onSuccess: () => toast('Sync started'), onError: toastError })}>Sync now</Button>}
       </div>
       {result && <div role="status" className={result.ok ? 'small' : 'err-text'}>{result.message}</div>}
 
@@ -98,7 +98,7 @@ function Form({ integration, onClose }: { integration: Integration; onClose: () 
             return (
               <div key={x.id} className="row between">
                 <span className="clamp">{label}</span>
-                {!readOnly && <Button size="sm" onClick={() => restore.mutate({ service: integration.service, id: x.id }, { onError: toastError })} aria-label={`Restore ${label}`}>Restore</Button>}
+                {!readOnly && <Button size="sm" pending={restore.isPending && restore.variables.id === x.id} disabled={restore.isPending} onClick={() => restore.mutate({ service: integration.service, id: x.id }, { onError: toastError })} aria-label={`Restore ${label}`}>Restore</Button>}
               </div>
             );
           })}
@@ -124,7 +124,7 @@ function Form({ integration, onClose }: { integration: Integration; onClose: () 
               <label className="small row"><input type="checkbox" checked={alsoDelete} onChange={(e) => setAlsoDelete(e.target.checked)} /> Also delete the {integration.entry_count} synced entries</label>
               <div className="row" style={{ justifyContent: 'flex-end' }}>
                 <Button onClick={() => setResetting(false)}>Cancel</Button>
-                <Button variant="primary" onClick={() => reset.mutate({ service: integration.service, deleteEntries: alsoDelete }, { onSuccess: () => { toast('Integration reset'); setResetting(false); onClose(); }, onError: toastError })}>Reset</Button>
+                <Button variant="primary" pending={reset.isPending} onClick={() => reset.mutate({ service: integration.service, deleteEntries: alsoDelete }, { onSuccess: () => { toast('Integration reset'); setResetting(false); onClose(); }, onError: toastError })}>Reset</Button>
               </div>
             </div>
           </Dialog>

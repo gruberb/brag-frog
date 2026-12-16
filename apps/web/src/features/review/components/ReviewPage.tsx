@@ -205,7 +205,7 @@ export function ReviewPage({ cycleId, section: sectionSlug, onSectionChange, rea
         <div><h1>Self review</h1><p>{cycle?.name}{review.data ? ` · ${review.data.entry_count} entries` : ''}</p></div>
         <div className="row">
           <Menu
-            trigger={<Button variant="transfer" icon={busyExport ? undefined : '⬇'} disabled={busyExport}>{busyExport ? 'Preparing…' : 'Export ⌄'}</Button>}
+            trigger={<Button variant="transfer" icon="⬇" pending={busyExport}>{busyExport ? 'Preparing…' : 'Export ⌄'}</Button>}
             items={[
               ...FORMATS.map((f) => ({ label: `This section as ${f.label}`, onSelect: () => void exportDoc(f.value, 'section') })),
               ...FORMATS.map((f) => ({ label: `Whole review as ${f.label}`, onSelect: () => void exportDoc(f.value, 'all') })),
@@ -228,7 +228,7 @@ export function ReviewPage({ cycleId, section: sectionSlug, onSectionChange, rea
                   </fieldset>
                 )}
                 <div className="small muted">The draft fills in the outline from your notes and logbook. If you have already written something, it is added below.</div>
-                <Button variant="primary" size="sm" onClick={runDraft} disabled={draft.isPending}>{draft.isPending ? 'Drafting…' : 'Generate draft'}</Button>
+                <Button variant="primary" size="sm" onClick={runDraft} pending={draft.isPending}>{draft.isPending ? 'Drafting…' : 'Generate draft'}</Button>
               </div>
             </Popover>
           )}

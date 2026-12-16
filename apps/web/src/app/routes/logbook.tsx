@@ -60,11 +60,6 @@ export function Component() {
             onSelectLoaded={loadedIds.some((id) => !selected.has(id))
               ? () => setSelected((current) => new Set([...current, ...loadedIds]))
               : undefined}
-            onRemoved={(ids) => setSelected((current) => {
-              const next = new Set(current);
-              for (const id of ids) next.delete(id);
-              return next;
-            })}
             onDone={exitSelect}
           />
         )}

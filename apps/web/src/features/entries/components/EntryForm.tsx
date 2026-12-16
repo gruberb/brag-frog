@@ -77,7 +77,7 @@ export function EntryForm({ defaults, priorities, teamSuggestions = [], peopleSu
         <div className="row">
           {onCancel && <Button onClick={onCancel}>{readOnly ? 'Close' : 'Cancel'}</Button>}
           {!readOnly && (
-            <Button variant="primary" type="submit" disabled={isSubmitting}>
+            <Button variant="primary" type="submit" pending={isSubmitting}>
               {submitLabel}
             </Button>
           )}

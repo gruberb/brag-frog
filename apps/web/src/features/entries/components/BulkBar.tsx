@@ -12,15 +12,13 @@ type Props = {
   ids: number[];
   priorities: { value: string; label: string }[];
   onSelectLoaded?: () => void;
-  onRemoved: (ids: number[]) => void;
   onDone: () => void;
 };
 
 /** Applies one patch to every selected entry. Empty fields mean "leave unchanged"; teams are appended, not replaced. */
-export function BulkBar({ ids, priorities, onSelectLoaded, onRemoved, onDone }: Props) {
+export function BulkBar({ ids, priorities, onSelectLoaded, onDone }: Props) {
   const bulk = useBulkUpdate();
-  const [completed, setCompleted] = useState(0);
-  const del = useBulkDelete(setCompleted);
+  const del = useBulkDelete();
   const [priority, setPriority] = useState('');
   const [reach, setReach] = useState('');
   const [complexity, setComplexity] = useState('');
@@ -54,17 +52,15 @@ export function BulkBar({ ids, priorities, onSelectLoaded, onRemoved, onDone }: 
         pendingMessage={(
           <div className="row" role="status">
             <span aria-hidden="true"><Spinner /></span>
-            <span>Deleting entries… {completed} of {ids.length} processed.</span>
+            <span>Deleting {entryCount}…</span>
           </div>
         )}
         trigger={(open) => <Button variant="danger" disabled={busy || ids.length === 0} onClick={open}>Delete selected</Button>}
         onConfirm={async () => {
-          setCompleted(0);
-          const { removed, failure } = await del.mutateAsync(ids);
-          if (failure) {
-            onRemoved(removed);
-            const message = failure.error instanceof Error ? failure.error.message : 'Request failed';
-            toast(`Removed ${removed.length} of ${entryCount}. ${message}`, 'error', 6000);
+          try {
+            await del.mutateAsync({ ids });
+          } catch (error) {
+            toastError(error);
             return;
           }
           toast(`Removed ${entryCount}`);
@@ -73,11 +69,11 @@ export function BulkBar({ ids, priorities, onSelectLoaded, onRemoved, onDone }: 
       />
       <Button
         variant="primary"
-        disabled={empty || ids.length === 0 || busy}
+        pending={bulk.isPending} disabled={empty || ids.length === 0 || del.isPending}
         onClick={() =>
           bulk.mutate(
             { ids, ...patch },
-            { onSuccess: () => { toast(`Updated ${ids.length} entries`); onDone(); }, onError: toastError },
+            { onSuccess: ({ updated }) => { toast(`Updated ${updated} entries`); onDone(); }, onError: toastError },
           )
         }
       >

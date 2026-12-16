@@ -395,6 +395,118 @@ async fn bulk_update_changes_teams_and_requires_ids() {
 }
 
 #[tokio::test]
+async fn bulk_edit_rolls_back_metadata_when_an_encrypted_list_write_fails() {
+    let (app, _uid, cookie) = setup().await;
+    let a = create_entry(&app, &cookie, "A", &today()).await["id"]
+        .as_i64()
+        .unwrap();
+    let b = create_entry(&app, &cookie, "B", &today()).await["id"]
+        .as_i64()
+        .unwrap();
+    let payload =
+        json!({"ids": [a, b, a], "teams": ["Infra"], "collaborators": ["Kim"], "role": "lead"});
+    sqlx::query("CREATE TRIGGER fail_edit BEFORE UPDATE OF teams ON brag_entries BEGIN SELECT RAISE(ABORT, 'test failure'); END")
+        .execute(&app.pool).await.unwrap();
+    let path = "/api/v1/entries/bulk";
+    let failed = app
+        .json("POST", path, Some(payload.clone()), Some(&cookie))
+        .await;
+    assert_eq!(failed.status, StatusCode::INTERNAL_SERVER_ERROR);
+    sqlx::query("DROP TRIGGER fail_edit")
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    for id in [a, b] {
+        let entry = app
+            .get_json(&format!("/api/v1/entries/{id}"), Some(&cookie))
+            .await
+            .json();
+        assert!(entry["role"].is_null());
+        assert_eq!(entry["teams"], json!(["Platform"]));
+    }
+    let result = app.json("POST", path, Some(payload), Some(&cookie)).await;
+    assert_eq!(result.json()["updated"], 2);
+    for id in [a, b] {
+        let entry = app
+            .get_json(&format!("/api/v1/entries/{id}"), Some(&cookie))
+            .await
+            .json();
+        assert_eq!(entry["role"], "lead");
+        assert_eq!(entry["teams"], json!(["Platform", "Infra"]));
+        assert_eq!(entry["collaborators"], json!(["Sam", "Kim"]));
+    }
+}
+
+#[tokio::test]
+async fn bulk_delete_is_atomic_scoped_and_retryable() {
+    let (app, user_id, cookie) = setup().await;
+    let manual = create_entry(&app, &cookie, "Manual", &today()).await["id"]
+        .as_i64()
+        .unwrap();
+    let synced = create_entry(&app, &cookie, "Synced", &today()).await["id"]
+        .as_i64()
+        .unwrap();
+    sqlx::query("UPDATE brag_entries SET source = 'github' WHERE id = ?")
+        .bind(synced)
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    let foreign = common::create_other_user(&app.pool).await;
+    sqlx::query("INSERT INTO brag_phases (user_id, name, start_date, end_date, is_active) VALUES (?, 'Foreign', '2000-01-01', '2999-12-31', 1)")
+        .bind(foreign)
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    let foreign_cookie = app.login(foreign).await;
+    let other_entry = create_entry(&app, &foreign_cookie, "Other user", &today()).await["id"]
+        .as_i64()
+        .unwrap();
+    let path = "/api/v1/entries/bulk-delete";
+    let empty = app
+        .json("POST", path, Some(json!({ "ids": [] })), Some(&cookie))
+        .await;
+    assert_eq!(empty.status, StatusCode::UNPROCESSABLE_ENTITY);
+
+    let facets = app.get_json("/api/v1/entries/facets", Some(&cookie)).await;
+    assert_eq!(facets.json()["total"], 2);
+    let payload = json!({ "ids": [manual, synced, other_entry, manual] });
+    sqlx::query("CREATE TRIGGER fail_hide BEFORE UPDATE OF deleted_at ON brag_entries BEGIN SELECT RAISE(ABORT, 'test failure'); END")
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    let failed = app
+        .json("POST", path, Some(payload.clone()), Some(&cookie))
+        .await;
+    assert_eq!(failed.status, StatusCode::INTERNAL_SERVER_ERROR);
+    let manual_after_failure = app
+        .get_json(&format!("/api/v1/entries/{manual}"), Some(&cookie))
+        .await;
+    assert_eq!(manual_after_failure.status, StatusCode::OK);
+    sqlx::query("DROP TRIGGER fail_hide")
+        .execute(&app.pool)
+        .await
+        .unwrap();
+
+    for _ in 0..2 {
+        let result = app
+            .json("POST", path, Some(payload.clone()), Some(&cookie))
+            .await;
+        assert_eq!(result.status, StatusCode::NO_CONTENT);
+    }
+    let facets = app.get_json("/api/v1/entries/facets", Some(&cookie)).await;
+    assert_eq!(facets.json()["total"], 0);
+    let stored: Vec<(i64, bool)> = sqlx::query_as(
+        "SELECT e.id, e.deleted_at IS NOT NULL FROM brag_entries e JOIN weeks w ON w.id = e.week_id JOIN brag_phases p ON p.id = w.phase_id WHERE p.user_id IN (?, ?) ORDER BY e.id",
+    )
+    .bind(user_id)
+    .bind(foreign)
+    .fetch_all(&app.pool)
+    .await
+    .unwrap();
+    assert_eq!(stored, vec![(synced, true), (other_entry, false)]);
+}
+
+#[tokio::test]
 async fn facets_list_teams_and_people_and_refresh_after_writes() {
     let (app, _uid, cookie) = setup().await;
     create_entry(&app, &cookie, "A", &today()).await;

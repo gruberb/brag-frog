@@ -39,7 +39,7 @@ export function IntegrationsPanel() {
       <Card>
         <CardHeader title="Integrations">
           {!readOnly && (
-            <Button size="sm" disabled={running || sync.isPending} onClick={() => sync.mutate({}, { onSuccess: () => toast('Sync started'), onError: toastError })}>
+            <Button size="sm" pending={running || sync.isPending} onClick={() => sync.mutate({}, { onSuccess: () => toast('Sync started'), onError: toastError })}>
               {running ? 'Syncing…' : 'Sync all'}
             </Button>
           )}

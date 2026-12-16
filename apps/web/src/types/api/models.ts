@@ -15,6 +15,7 @@ export type { EntryPage as EntriesPage } from './EntryPage';
 export type { Facets as EntryFacets } from './Facets';
 export type { EntryTypeDto } from './EntryTypeDto';
 export type { EntryInput } from './EntryInput';
+export type { BulkDeleteRequest } from './BulkDeleteRequest';
 export type { BulkRequest } from './BulkRequest';
 export type { ClassifyRequest } from './ClassifyRequest';
 export type { TodayResponse as Today } from './TodayResponse';

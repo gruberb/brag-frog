@@ -603,6 +603,27 @@ pub async fn delete(
 
 #[derive(Deserialize, TS)]
 #[ts(export)]
+pub struct BulkDeleteRequest {
+    pub ids: Vec<i64>,
+}
+
+/// `POST /api/v1/entries/bulk-delete`. Missing entries are ignored so the request can be retried.
+pub async fn bulk_delete(
+    ApiAuth(auth): ApiAuth,
+    State(state): State<AppState>,
+    Json(input): Json<BulkDeleteRequest>,
+) -> Result<StatusCode, ApiError> {
+    if input.ids.is_empty() || input.ids.iter().any(|id| *id <= 0) {
+        return Err(ApiError::invalid("ids must contain positive entry IDs"));
+    }
+    for phase_id in BragEntry::bulk_delete(&state.db, auth.user_id, &input.ids).await? {
+        facets::invalidate(&state.entry_facets, phase_id);
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize, TS)]
+#[ts(export)]
 pub struct BulkRequest {
     pub ids: Vec<i64>,
     #[serde(default)]
@@ -645,16 +666,11 @@ pub async fn bulk(
         return Err(ApiError::invalid("ids must not be empty"));
     }
     check_priority(&state, auth.user_id, &auth.crypto, input.priority_id).await?;
-    let updated = crate::worklog::service::bulk_update_entries(
+    let (updated, phases) = crate::worklog::service::bulk_update_entries(
         &state.db,
         auth.user_id,
         &BulkUpdateEntries {
-            entry_ids: input
-                .ids
-                .iter()
-                .map(|i| i.to_string())
-                .collect::<Vec<_>>()
-                .join(","),
+            entry_ids: input.ids,
             priority_id: input.priority_id,
             teams: join_csv(&input.teams).filter(|s| !s.is_empty()),
             collaborators: join_csv(&input.collaborators).filter(|s| !s.is_empty()),
@@ -666,8 +682,8 @@ pub async fn bulk(
         &auth.crypto,
     )
     .await?;
-    if let Some(phase) = BragPhase::get_active(&state.db, auth.user_id).await? {
-        facets::invalidate(&state.entry_facets, phase.id);
+    for phase_id in phases {
+        facets::invalidate(&state.entry_facets, phase_id);
     }
     Ok(Json(BulkResult { updated }))
 }

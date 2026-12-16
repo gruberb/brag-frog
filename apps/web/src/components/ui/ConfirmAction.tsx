@@ -39,7 +39,9 @@ export function ConfirmAction({ trigger, title, message, pendingMessage, confirm
             <Button disabled={showProgress} onClick={() => setOpen(false)}>Cancel</Button>
             <Button
               variant="primary"
-              disabled={!ok || busy}
+              disabled={!ok || showProgress}
+              pending={busy && !showProgress}
+              aria-busy={busy || undefined}
               onClick={async () => {
                 setBusy(true);
                 try {

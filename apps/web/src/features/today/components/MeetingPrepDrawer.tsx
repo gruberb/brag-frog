@@ -45,13 +45,13 @@ function PrepForm({ prep, entryId, onClose }: { prep: PrepResponse; entryId: num
       <div className="row between">
         {has_ai && !readOnly ? (
           <Button
-            disabled={draftAi.isPending}
+            pending={draftAi.isPending}
             onClick={() => draftAi.mutate({ entryId, meetingGoal: d.goal }, { onSuccess: (r) => setD((x) => ({ ...x, notes: x.notes ? `${x.notes}\n\n${r.content}` : r.content })), onError: toastError })}
           >
             {draftAi.isPending ? 'Drafting…' : 'Draft with AI'}
           </Button>
         ) : <span />}
-        {!readOnly && <Button variant="primary" type="submit" disabled={save.isPending}>Save</Button>}
+        {!readOnly && <Button variant="primary" type="submit" pending={save.isPending}>Save</Button>}
       </div>
     </form>
   );

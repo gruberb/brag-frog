@@ -103,9 +103,9 @@ export function PrioritiesPage() {
                     trigger={(open) => <Button size="sm" variant="danger" onClick={open}>Delete</Button>}
                   />
                   {goalDone ? (
-                    <Button size="sm" variant="action" onClick={() => updateGoal.mutate({ id: goal.id, status: 'in_progress' }, { onSuccess: () => toast('Goal reopened'), onError: toastError })}>Reopen goal</Button>
+                    <Button size="sm" variant="action" pending={updateGoal.isPending && updateGoal.variables.id === goal.id && !!updateGoal.variables.status} disabled={updateGoal.isPending} onClick={() => updateGoal.mutate({ id: goal.id, status: 'in_progress' }, { onSuccess: () => toast('Goal reopened'), onError: toastError })}>Reopen goal</Button>
                   ) : (
-                    <Button size="sm" variant="action" onClick={() => updateGoal.mutate({ id: goal.id, status: 'completed' }, { onSuccess: () => toast('Goal completed'), onError: toastError })}>Complete goal</Button>
+                    <Button size="sm" variant="action" pending={updateGoal.isPending && updateGoal.variables.id === goal.id && !!updateGoal.variables.status} disabled={updateGoal.isPending} onClick={() => updateGoal.mutate({ id: goal.id, status: 'completed' }, { onSuccess: () => toast('Goal completed'), onError: toastError })}>Complete goal</Button>
                   )}
                 </div>
               )}
@@ -146,7 +146,7 @@ export function PrioritiesPage() {
           }}
         >
           <div className="field"><label htmlFor="goal-title">Title</label><input id="goal-title" value={goalTitle} onChange={(e) => setGoalTitle(e.target.value)} /></div>
-          <div className="row" style={{ justifyContent: 'flex-end' }}><Button onClick={() => setDlg(null)}>Cancel</Button><Button variant="primary" type="submit" disabled={!goalTitle.trim()}>Create goal</Button></div>
+          <div className="row" style={{ justifyContent: 'flex-end' }}><Button onClick={() => setDlg(null)}>Cancel</Button><Button variant="primary" type="submit" pending={createGoal.isPending} disabled={!goalTitle.trim()}>Create goal</Button></div>
         </form>
       </Dialog>
       <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)} title="Edit department goal" width={440}>
@@ -159,7 +159,7 @@ export function PrioritiesPage() {
           }}
         >
           <div className="field"><label htmlFor="goal-edit-title">Title</label><input id="goal-edit-title" value={editing?.title ?? ''} onChange={(e) => setEditing((cur) => (cur ? { ...cur, title: e.target.value } : cur))} /></div>
-          <div className="row" style={{ justifyContent: 'flex-end' }}><Button onClick={() => setEditing(null)}>Cancel</Button><Button variant="primary" type="submit" disabled={!editing?.title.trim()}>Save</Button></div>
+          <div className="row" style={{ justifyContent: 'flex-end' }}><Button onClick={() => setEditing(null)}>Cancel</Button><Button variant="primary" type="submit" pending={updateGoal.isPending && updateGoal.variables.title != null} disabled={!editing?.title.trim()}>Save</Button></div>
         </form>
       </Dialog>
       <ImportDialog open={dlg === 'import'} onOpenChange={(o) => !o && setDlg(null)} cycleId={cycle?.id ?? null} />

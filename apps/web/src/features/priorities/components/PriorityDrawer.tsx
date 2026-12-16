@@ -51,7 +51,7 @@ function UpdateForm({ priority }: { priority: Priority }) {
         {error && <div className="err-text" role="alert">{error}</div>}
         <div className="row between">
           <label className="small row"><input type="checkbox" checked={blocker} onChange={(e) => setBlocker(e.target.checked)} /> Blocker</label>
-          <Button variant="primary" size="sm" type="submit" disabled={post.isPending}>Post update</Button>
+          <Button variant="primary" size="sm" type="submit" pending={post.isPending}>Post update</Button>
         </div>
       </div>
     </form>
@@ -117,7 +117,7 @@ export function PriorityDrawer({ priority, goalName, goals, onClose }: Props) {
           {!readOnly && (
             <div className="row between">
               {priority.status !== 'completed' ? (
-                <Button variant="action" onClick={() => update.mutate({ id: priority.id, input: { status: 'completed', tracking_status: 'complete' } }, { onSuccess: () => toast('Marked as completed'), onError: toastError })}>Mark completed</Button>
+                <Button variant="action" pending={update.isPending && update.variables.input.status === 'completed'} disabled={update.isPending} onClick={() => update.mutate({ id: priority.id, input: { status: 'completed', tracking_status: 'complete' } }, { onSuccess: () => toast('Marked as completed'), onError: toastError })}>Mark completed</Button>
               ) : <span />}
               <ConfirmAction
                 title="Delete priority"

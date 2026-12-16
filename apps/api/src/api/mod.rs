@@ -61,6 +61,7 @@ pub fn router() -> Router<AppState> {
         .route("/api/v1/entries", get(entries::list).post(entries::create))
         .route("/api/v1/entries/facets", get(entries::facets_handler))
         .route("/api/v1/entries/bulk", post(entries::bulk))
+        .route("/api/v1/entries/bulk-delete", post(entries::bulk_delete))
         .route(
             "/api/v1/entries/{id}",
             get(entries::get)

@@ -1,6 +1,7 @@
 import { http, HttpResponse, delay } from 'msw';
 import { addDays, format, parseISO, startOfISOWeek, subWeeks } from 'date-fns';
 import type { BulkRequest } from '@/types/api/BulkRequest';
+import type { BulkDeleteRequest } from '@/types/api/BulkDeleteRequest';
 import type { ConfigResponse } from '@/types/api/ConfigResponse';
 import type { CreatePriorityRequest } from '@/types/api/CreatePriorityRequest';
 import type { CreateReportRequest } from '@/types/api/CreateReportRequest';
@@ -294,6 +295,15 @@ export const handlers = [
     const hit = db.entries.filter((e) => ids.includes(e.id));
     hit.forEach((e) => Object.assign(e, patch, { teams: merge(e.teams, teams), collaborators: merge(e.collaborators, collaborators) }));
     return HttpResponse.json({ updated: hit.length });
+  }),
+  http.post(`${BASE}/entries/bulk-delete`, async ({ request }) => {
+    const { ids } = (await request.json()) as BulkDeleteRequest;
+    if (!ids.length || ids.some((id) => !Number.isSafeInteger(id) || id <= 0)) {
+      return err(422, 'invalid_input', 'ids must contain positive entry IDs');
+    }
+    const selected = new Set(ids);
+    db.entries = db.entries.filter((entry) => !selected.has(entry.id));
+    return noContent();
   }),
   http.post(`${BASE}/entries`, async ({ request }) => {
     const b = (await request.json()) as EntryInput;

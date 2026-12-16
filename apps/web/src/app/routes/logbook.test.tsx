@@ -77,14 +77,37 @@ describe('Logbook', () => {
     expect(screen.queryByRole('button', { name: 'Bulk edit' })).not.toBeInTheDocument();
   });
 
-  it('confirms bulk deletion and retries only the entries left after a failure', async () => {
-    const attempts: string[] = [];
-    let failSecondDelete!: () => void;
-    const secondDelete = new Promise<void>((resolve) => { failSecondDelete = resolve; });
-    server.use(http.delete('/api/v1/entries/:id', async ({ params }) => {
-      attempts.push(String(params.id));
-      if (attempts.length === 2) {
-        await secondDelete;
+  it('shows progress on Apply until the bulk edit completes', async () => {
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => { finish = resolve; });
+    server.use(http.post('/api/v1/entries/bulk', async () => {
+      await pending;
+      return HttpResponse.json({ updated: 2 });
+    }));
+    const user = userEvent.setup();
+    renderWithProviders(<Logbook />, { route: '/logbook' });
+    await screen.findByText('Merged runner autoscaling');
+    await user.click(screen.getByRole('button', { name: 'Bulk edit' }));
+    await user.click(screen.getByLabelText('Select Merged runner autoscaling'));
+    await user.click(screen.getByLabelText('Select Add cache warmup job'));
+    await user.type(screen.getByLabelText('Add teams'), 'Infra');
+    const apply = screen.getByRole('button', { name: 'Apply' });
+    await user.click(apply);
+    expect(apply).toHaveAttribute('aria-busy', 'true');
+    expect(apply).toBeDisabled();
+    expect(apply.querySelector('.spinner')).toBeInTheDocument();
+    finish();
+    expect(await screen.findByRole('button', { name: 'Bulk edit' })).toBeInTheDocument();
+  });
+
+  it('deletes the selection in one request and retains it for retry after a failure', async () => {
+    const attempts: unknown[] = [];
+    let failDelete!: () => void;
+    const pendingDelete = new Promise<void>((resolve) => { failDelete = resolve; });
+    server.use(http.post('/api/v1/entries/bulk-delete', async ({ request }) => {
+      attempts.push(await request.clone().json());
+      if (attempts.length === 1) {
+        await pendingDelete;
         return HttpResponse.json({ error: { code: 'internal', message: 'Try again' } }, { status: 500 });
       }
       return undefined;
@@ -106,22 +129,21 @@ describe('Logbook', () => {
     expect(attempts).toHaveLength(0);
     await confirmDelete();
     const pending = await screen.findByRole('dialog', { name: 'Delete 2 entries?' });
-    await within(pending).findByText('Deleting entries… 1 of 2 processed.');
-    expect(within(pending).getByRole('status')).toHaveTextContent('1 of 2 processed');
+    expect(await within(pending).findByRole('status')).toHaveTextContent('Deleting 2 entries…');
     expect(within(pending).getByRole('button', { name: 'Cancel' })).toBeDisabled();
     await user.keyboard('{Escape}');
     expect(pending).toBeInTheDocument();
-    failSecondDelete();
-    await screen.findByText('1 selected');
-    expect(attempts).toHaveLength(2);
+    failDelete();
+    await waitFor(() => expect(pending).not.toBeInTheDocument());
+    expect(screen.getByText('2 selected')).toBeInTheDocument();
+    expect(attempts).toEqual([{ ids: [expect.any(Number), expect.any(Number)] }]);
     await openDelete();
-    expect(screen.getByRole('dialog', { name: 'Delete 1 entry?' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Delete 2 entries?' })).toBeInTheDocument();
     await confirmDelete();
 
     expect(await screen.findByRole('button', { name: 'Bulk edit' })).toBeInTheDocument();
-    expect(attempts).toHaveLength(3);
-    expect(attempts[0]).not.toBe(attempts[1]);
-    expect(attempts[2]).toBe(attempts[1]);
+    expect(attempts).toHaveLength(2);
+    expect(attempts[1]).toEqual(attempts[0]);
     await user.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(await screen.findByText('Merged runner autoscaling')).toBeInTheDocument();
     expect(screen.queryByText(first)).not.toBeInTheDocument();

@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use chrono::NaiveDate;
 use sqlx::SqlitePool;
 
@@ -207,72 +209,38 @@ fn merge_csv(existing: Option<&str>, new: &str) -> String {
 }
 
 /// Bulk-updates metadata fields on multiple entries.
-/// Returns the number of entries successfully updated.
+/// Returns the number of updated entries and the cycles whose facets changed.
 pub async fn bulk_update_entries(
     pool: &SqlitePool,
     user_id: i64,
     input: &BulkUpdateEntries,
     crypto: &UserCrypto,
-) -> Result<usize, AppError> {
-    let ids: Vec<i64> = input
-        .entry_ids
-        .split(',')
-        .filter_map(|s| s.trim().parse().ok())
-        .collect();
-
-    if ids.is_empty() {
+) -> Result<(usize, BTreeSet<i64>), AppError> {
+    if input.entry_ids.is_empty() {
         return Err(AppError::BadRequest("No entry IDs provided".to_string()));
     }
+    let mut tx = pool.begin().await?;
+    let updated = BragEntry::bulk_update_fields(&mut tx, user_id, input).await?;
 
-    let is_replace = input.merge_mode.as_deref().is_some_and(|m| m == "replace");
-
-    let mut updated = 0usize;
-
-    for id in &ids {
-        let entry = match BragEntry::find_by_id(pool, *id, user_id, crypto).await? {
-            Some(e) => e,
-            None => continue,
-        };
-
-        // Merge or replace teams
-        let enc_teams = if let Some(ref new_teams) = input.teams {
-            let final_val = if is_replace {
-                new_teams.clone()
+    // Each encrypted list needs its own merge and fresh nonce inside the same transaction.
+    if input.teams.is_some() || input.collaborators.is_some() {
+        let encrypt_list = |existing: &Option<Vec<u8>>, new: &Option<String>| {
+            let Some(new) = new else { return Ok(None) };
+            let encrypted = if input.merge_mode.as_deref() == Some("replace") {
+                crypto.encrypt(new)?
             } else {
-                merge_csv(entry.teams.as_deref(), new_teams)
+                let current = crypto.decrypt_opt(existing)?;
+                crypto.encrypt(&merge_csv(current.as_deref(), new))?
             };
-            Some(crypto.encrypt(&final_val)?)
-        } else {
-            None
+            Ok::<_, AppError>(Some(encrypted))
         };
-
-        // Merge or replace collaborators
-        let enc_collabs = if let Some(ref new_collabs) = input.collaborators {
-            let final_val = if is_replace {
-                new_collabs.clone()
-            } else {
-                merge_csv(entry.collaborators.as_deref(), new_collabs)
-            };
-            Some(crypto.encrypt(&final_val)?)
-        } else {
-            None
-        };
-
-        BragEntry::bulk_update_fields(
-            pool,
-            *id,
-            user_id,
-            input.priority_id,
-            enc_teams.as_deref(),
-            enc_collabs.as_deref(),
-            input.reach.as_deref(),
-            input.complexity.as_deref(),
-            input.role.as_deref(),
-        )
-        .await?;
-
-        updated += 1;
+        for entry in &updated {
+            let teams = encrypt_list(&entry.teams, &input.teams)?;
+            let collaborators = encrypt_list(&entry.collaborators, &input.collaborators)?;
+            entry.save_lists(&mut tx, teams, collaborators).await?;
+        }
     }
-
-    Ok(updated)
+    tx.commit().await?;
+    let phases = updated.iter().map(|entry| entry.phase_id).collect();
+    Ok((updated.len(), phases))
 }
