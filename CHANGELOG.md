@@ -2,6 +2,11 @@
 
 All notable changes to Brag Frog will be documented in this file.
 
+## [6.9.1] - 2026-12-16
+
+### Added
+- Logbook: Bulk deletion shows a spinner and a completed-entry count while requests are running.
+
 ## [6.9.0] - 2026-12-16
 
 ### Added
