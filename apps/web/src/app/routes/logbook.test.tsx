@@ -77,6 +77,46 @@ describe('Logbook', () => {
     expect(screen.queryByRole('button', { name: 'Bulk edit' })).not.toBeInTheDocument();
   });
 
+  it('confirms bulk deletion and retries only the entries left after a failure', async () => {
+    const attempts: string[] = [];
+    server.use(http.delete('/api/v1/entries/:id', ({ params }) => {
+      attempts.push(String(params.id));
+      if (attempts.length === 2) {
+        return HttpResponse.json({ error: { code: 'internal', message: 'Try again' } }, { status: 500 });
+      }
+      return undefined;
+    }));
+    const user = userEvent.setup();
+    renderWithProviders(<Logbook />, { route: '/logbook?no_priority=true' });
+    const first = 'Reviewed D281944 Refactor storage layer';
+    await screen.findByText(first);
+    await user.click(screen.getByRole('button', { name: 'Bulk edit' }));
+    const rows = screen.getAllByRole('checkbox', { name: /^Select / });
+    await user.click(screen.getByRole('button', { name: 'Select loaded entries' }));
+    expect(rows.every((row) => (row as HTMLInputElement).checked)).toBe(true);
+    for (const row of rows.slice(2)) await user.click(row);
+    const openDelete = () => user.click(screen.getByRole('button', { name: 'Delete selected' }));
+    const confirmDelete = () => user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
+
+    await openDelete();
+    expect(screen.getByRole('dialog', { name: 'Delete 2 entries?' })).toBeInTheDocument();
+    expect(attempts).toHaveLength(0);
+    await confirmDelete();
+    await screen.findByText('1 selected');
+    expect(attempts).toHaveLength(2);
+    await openDelete();
+    expect(screen.getByRole('dialog', { name: 'Delete 1 entry?' })).toBeInTheDocument();
+    await confirmDelete();
+
+    expect(await screen.findByRole('button', { name: 'Bulk edit' })).toBeInTheDocument();
+    expect(attempts).toHaveLength(3);
+    expect(attempts[0]).not.toBe(attempts[1]);
+    expect(attempts[2]).toBe(attempts[1]);
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(await screen.findByText('Merged runner autoscaling')).toBeInTheDocument();
+    expect(screen.queryByText(first)).not.toBeInTheDocument();
+  });
+
   it('shows an error state with retry', async () => {
     server.use(http.get('/api/v1/entries', () => HttpResponse.json({ error: { code: 'internal', message: 'Boom' } }, { status: 500 })));
     renderWithProviders(<Logbook />, { route: '/logbook' });

@@ -22,6 +22,10 @@ export function Component() {
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [composer, setComposer] = useState(false);
+  const selecting = selectMode && !readOnly;
+  const loadedIds = query.isPlaceholderData || query.error
+    ? []
+    : query.data?.pages.flatMap((page) => page.items.map((entry) => entry.id)) ?? [];
   const openId = Number(sp.get('entry')) || null;
 
   const setOpen = (id: number | null) =>
@@ -44,12 +48,26 @@ export function Component() {
         goals={goals}
         priorities={priorities}
         readOnly={readOnly}
-        selectMode={selectMode}
+        selectMode={selecting}
         onToggleSelect={() => (selectMode ? exitSelect() : setSelectMode(true))}
         onLogEntry={() => setComposer(true)}
       >
-        <EntryStream query={query} onOpen={setOpen} selectMode={selectMode} selected={selected} onToggle={toggle} priorityNames={priorityNames} />
-        {selectMode && <BulkBar ids={[...selected]} priorities={priorities} onDone={exitSelect} />}
+        <EntryStream query={query} onOpen={setOpen} selectMode={selecting} selected={selected} onToggle={toggle} priorityNames={priorityNames} />
+        {selecting && (
+          <BulkBar
+            ids={[...selected]}
+            priorities={priorities}
+            onSelectLoaded={loadedIds.some((id) => !selected.has(id))
+              ? () => setSelected((current) => new Set([...current, ...loadedIds]))
+              : undefined}
+            onRemoved={(ids) => setSelected((current) => {
+              const next = new Set(current);
+              for (const id of ids) next.delete(id);
+              return next;
+            })}
+            onDone={exitSelect}
+          />
+        )}
       </LogbookPage>
       <EntryDrawer entryId={openId} onClose={() => setOpen(null)} />
       <ComposerDialog open={composer} onOpenChange={setComposer} />

@@ -1,5 +1,5 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
-import { api } from '@/lib/api-client';
+import { api, ApiError } from '@/lib/api-client';
 import type { BulkRequest, ClassifyRequest, EntriesPage, Entry, EntryFacets, EntryFilters, EntryInput } from '@/types/api/models';
 
 const PAGE = 50;
@@ -90,9 +90,35 @@ export function useUpdateEntry() {
   });
 }
 
+const deleteEntry = (id: number) => api<void>(`/entries/${id}`, { method: 'DELETE' });
+
 export function useDeleteEntry() {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: (id: number) => api<void>(`/entries/${id}`, { method: 'DELETE' }), onSuccess: () => refreshEntryViews(qc) });
+  return useMutation({ mutationFn: deleteEntry, onSuccess: () => refreshEntryViews(qc) });
+}
+
+export function useBulkDelete() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (ids: number[]) => {
+      const removed: number[] = [];
+      for (const id of ids) {
+        try {
+          await deleteEntry(id);
+        } catch (error) {
+          if (!(error instanceof ApiError && error.status === 404 && error.code === 'not_found')) {
+            return { removed, failure: { error } };
+          }
+        }
+        removed.push(id);
+      }
+      return { removed };
+    },
+    onSettled: (result) => {
+      for (const id of result?.removed ?? []) void qc.invalidateQueries({ queryKey: entryKeys.detail(id) });
+      refreshEntryViews(qc);
+    },
+  });
 }
 
 export function useBulkUpdate() {
