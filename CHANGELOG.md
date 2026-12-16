@@ -2,6 +2,12 @@
 
 All notable changes to Brag Frog will be documented in this file.
 
+## [6.9.2] - 2026-12-16
+
+### Changed
+- Bulk edits and deletions each use one request and one database transaction. If a write fails, the whole batch rolls back and the selection stays available for retry.
+- Save, Apply, and other action buttons show a spinner while work is in progress. Bulk deletion shows the size of the selection until the transaction finishes.
+
 ## [6.9.1] - 2026-12-16
 
 ### Added
